@@ -229,7 +229,7 @@ function ocrScanAll (pattern, timeout) {
 
 // OCR 判断抽卡结果：'notOwned' | 'owned' | null（限时重试等待弹窗）
 function getCardResultType () {
-  let results = ocrScanAll(/未拥有|已拥有/, 4000)
+  let results = ocrScanAll(/未拥有|已拥有/, 10000)
   if (!results.length) {
     taskLog('OCR未识别到任何文本')
     return null
@@ -417,15 +417,17 @@ function clickExchangeCardByPosition () {
   return true
 }
 
-// 全屏识别纯数字控件，点击最大的数字（必须大于1）
-function clickExchangeCardByMaxNumber () {
+// 全屏识别纯数字控件，点击最大的数字（必须大于1）；onlyBelowTop 为 true 时要求数字中心 Y 大于 0.2 屏幕高度
+function clickExchangeCardByMaxNumber (onlyBelowTop) {
   let result = widgetInspector.detectAllNodesVisible()
 
   // 找所有纯数字控件，记录数字最大的
   let maxNum = -1
   let maxNode = null
+  let minY = onlyBelowTop ? config.device_height * 0.2 : 0
   for (let n of result.nodes) {
     if (!n.text || !n.bounds) continue
+    if (n.bounds.centerY() <= minY) continue
     let m = n.text.match(/^\d+$/)
     if (m) {
       let num = parseInt(m[0], 10)
@@ -525,10 +527,13 @@ function isTodayCountZero () {
   return false
 }
 
-// 每天第一次进入神奇物种会自动抽取一张卡片，需手动点击"收下"；等待5s后点击，返回 false 不退出（可能不是第一次进入，无"收下"可点）
+// 每天第一次进入神奇物种会自动抽取一张卡片，需手动点击"收下"；等待5s后点击（控件失败则OCR兜底），返回 false 不退出（可能不是第一次进入，无"收下"可点）
 function collectFirstCard () {
   sleep(5000)
-  findAndClickByTextVisible(/^收下$/)
+  if (!findAndClickByTextVisible(/^收下$/)) {
+    // 控件未识别到时 OCR 兜底
+    clickOcrText(/^收下$/, 2000)
+  }
   return false
 }
 
@@ -829,10 +834,10 @@ function doGiftCardTask () {
   }
   taskLog('已进入我的图鉴页面')
 
-  // 选择卡片：优先点击大于1的最大数字，最多下滑10次
+  // 选择卡片：优先点击大于1且在 0.2 屏幕高度以下的最大数字，最多下滑10次
   let clicked = false
   for (let i = 0; i < 10; i++) {
-    if (clickExchangeCardByMaxNumber()) {
+    if (clickExchangeCardByMaxNumber(true)) {
       clicked = true
       break
     }

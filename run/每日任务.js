@@ -12,7 +12,7 @@
  *    特殊任务 clickTarget 分支：控件优先识别，OCR 兜底
  *    任务完成后类似 waitForTaskComplete：先检测当前包，不在支付宝则切入，再先检测后back
  *    失败则重新进入蚂蚁森林-领奖励-继续执行任务
- * 5. 主循环：无任务可执行时滑动屏幕继续查找，直到检测到"践行绿色行为"（包含匹配）或滑动达上限（maxScrolls）退出
+ * 5. 主循环：无任务可执行时滑动屏幕继续查找，直到命中 PAGE_END_KEYWORDS（包含匹配）或滑动达上限（maxScrolls）退出
  */
 let { config, storage_name: _storage_name } = require('../config.js')(runtime, global)
 let args = config.parseExecArgv()
@@ -388,6 +388,8 @@ const EXPLORE_BUTTONS = ['逛一逛', '去看看', '去参与', '去领取', '�
 
 const LONG_WAIT_KEYWORDS = ['玩一玩', '获取更多森林资讯', '看15s直播得能量', '逛一逛飞猪']
 
+const PAGE_END_KEYWORDS = ['践行绿色行为', '换一换', '攻略页', '已完成']
+
 function findKeywordInSameRow (allNodes, centerY, keywords, matchMode) {
   matchMode = matchMode || 'indexOf'
   for (let node of allNodes) {
@@ -724,11 +726,11 @@ function main () {
       }
     }
 
-    // 没有可执行任务：检查是否滑到底部（找到"践行绿色行为"）
+    // 没有可执行任务：检查是否滑到底部（命中 PAGE_END_KEYWORDS 任一文本）
     let result = widgetInspector.detectAllNodesVisible()
-    let hasEnd = result.nodes.some(n => /践行绿色行为/.test(n.text))
-    if (hasEnd) {
-      taskLog('已滑到底部（找到"践行绿色行为"），退出每日任务')
+    let endKeyword = PAGE_END_KEYWORDS.find(kw => result.nodes.some(n => n.text && n.text.indexOf(kw) >= 0))
+    if (endKeyword) {
+      taskLog('已滑到底部（找到"' + endKeyword + '"），退出每日任务')
       break
     }
 

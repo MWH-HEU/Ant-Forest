@@ -2,6 +2,7 @@
  * @Description: 测试小工具 - 悬浮窗工具
  * 按钮：测试控件、关闭弹窗、页面信息、切入支付宝
  * 测试控件：调用 lib/WidgetInspector.js 的检测方法（仅可见区域）
+ * 关系树：输出当前页面控件关系树（按方法分类）
  * 关闭弹窗：使用森林集市中的checkDialogAndClose函数
  * 切入支付宝：recents()点卡片，失败则 launchPackage fallback
  * 日志文件：button.log
@@ -45,8 +46,7 @@ function openLogFile () {
 function writeLog (msg) {
   try {
     if (_logFile) {
-      let now = new Date()
-      _logFile.writeline('[' + now.toLocaleString() + '] ' + msg)
+      _logFile.writeline(msg)
       _logFile.flush()
     }
   } catch (e) {}
@@ -135,6 +135,23 @@ let btns = [
       WidgetInspector.detectByOcr(opts)
 
       taskLog('====== 测试控件 结束 ======')
+    }
+  },
+
+  {
+    id: 'relationTree',
+    text: '关系树',
+    onClick: function () {
+      // 先移走悬浮窗，避免遮挡
+      moveFloatyToEdge()
+
+      // 重新打开日志文件，覆盖旧内容
+      openLogFile()
+
+      taskLog('====== 关系树 开始 ======')
+      taskLog('设备分辨率: ' + config.device_width + 'x' + config.device_height)
+      WidgetInspector.detectRelationTree({ onLog: taskLog })
+      taskLog('====== 关系树 结束 ======')
     }
   },
 

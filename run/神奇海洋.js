@@ -192,7 +192,8 @@ function clickByTemplateOrOcr (templateKey, ocrText) {
 function openOcean () {
   taskLog('进入神奇海洋')
 
-  commonFunction.backHomeIfInVideoPackage()
+  home()
+  sleep(1000)
 
   app.startActivity({
     action: 'VIEW',

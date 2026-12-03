@@ -157,7 +157,8 @@ function clickByOcr (keyword, timeout) {
 function enterAntForest () {
   taskLog('进入蚂蚁森林')
 
-  commonFunction.backHomeIfInVideoPackage()
+  home()
+  sleep(1000)
 
   app.startActivity({
     action: 'VIEW',

@@ -127,7 +127,8 @@ function clickByTemplateOrOcr (templateKey, ocrText) {
 function openOcean () {
   taskLog('进入神奇海洋')
 
-  commonFunction.backHomeIfInVideoPackage()
+  home()
+  sleep(1000)
 
   // // 先杀掉支付宝进程，强制冷启动进入神奇海洋主页面（避免停留在子页面）
   // killApps()

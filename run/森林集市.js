@@ -108,7 +108,8 @@ function findAndClickByTextVisible (pattern) {
 function enterMarket () {
   taskLog('进入森林集市')
 
-  commonFunction.backHomeIfInVideoPackage()
+  home()
+  sleep(1000)
 
   app.startActivity({
     action: 'VIEW',
@@ -399,7 +400,8 @@ function findAndExecuteTasks () {
 function enterAntForest () {
   taskLog('进入蚂蚁森林')
 
-  commonFunction.backHomeIfInVideoPackage()
+  home()
+  sleep(1000)
 
   app.startActivity({
     action: 'VIEW',

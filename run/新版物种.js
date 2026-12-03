@@ -130,7 +130,8 @@ function goBack () {
 function openMagicSpecies () {
   taskLog('进入神奇物种')
 
-  commonFunction.backHomeIfInVideoPackage()
+  home()
+  sleep(1000)
 
   // 先杀掉支付宝进程，强制冷启动进入神奇物种主页面（避免停留在好友的卡等子页面）
   killApps()

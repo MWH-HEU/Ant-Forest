@@ -125,6 +125,8 @@ function Patrol () {
   }
 
   function startApp (reopen) {
+    home()
+    sleep(1000)
     app.startActivity({
       action: 'VIEW',
       data: 'alipays://platformapi/startapp?appId=68687842',

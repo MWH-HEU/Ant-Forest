@@ -184,7 +184,8 @@ function findAndExecuteTask (descText, btnText, taskFn) {
 function openFishPoolByIntent () {
   taskLog("准备打开闲鱼神奇鱼塘（intent方式）")
 
-  commonFunction.backHomeIfInVideoPackage()
+  home()
+  sleep(1000)
 
   app.startActivity({
     action: "VIEW",
@@ -206,7 +207,8 @@ function openFishPoolByIntent () {
 function openFishPool () {
   taskLog("准备打开闲鱼神奇鱼塘")
 
-  commonFunction.backHomeIfInVideoPackage()
+  home()
+  sleep(1000)
 
   // 打开闲鱼主Activity
   app.startActivity({

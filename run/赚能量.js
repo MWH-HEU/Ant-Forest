@@ -81,7 +81,8 @@ let isRunning = true
 if (executeByTimeTask) {
   threads.start(function () {
     taskLog('自动模式：正在打开蚂蚁森林')
-    commonFunction.backHomeIfInVideoPackage()
+    home()
+    sleep(1000)
     app.startActivity({
       action: 'VIEW',
       data: 'alipays://platformapi/startapp?appId=60000002',
@@ -367,7 +368,8 @@ function openSpeedRacePage () {
   }
   _openingSpeedRace = true
   taskLog('正在打开赚能量界面')
-  commonFunction.backHomeIfInVideoPackage()
+  home()
+  sleep(1000)
   clickButtons.changeButtonText('openSpeedRace', '正在打开...')
   clickButtons.changeButtonStyle('openSpeedRace', null, '#f36838')
   app.startActivity({

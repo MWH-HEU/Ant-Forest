@@ -59,7 +59,8 @@ if (!commonFunction.ensureAccessibilityEnabled()) {
 function openAntForest () {
   taskLog('进入蚂蚁森林')
 
-  commonFunction.backHomeIfInVideoPackage()
+  home()
+  sleep(1000)
   app.startActivity({
     action: 'VIEW',
     data: 'alipays://platformapi/startapp?appId=60000002',

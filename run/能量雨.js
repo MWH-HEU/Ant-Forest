@@ -481,7 +481,8 @@ function openRainPage (reopen) {
     return
   }
   taskLog('正在打开能量雨界面')
-  commonFunction.backHomeIfInVideoPackage()
+  home()
+  sleep(1000)
   floatyBtnInstance.changeButtonText('openRainPage', '正在打开能量雨界面')
   floatyBtnInstance.changeButtonStyle('openRainPage', null, '#f36838')
   starting = true
@@ -505,6 +506,8 @@ function openRainPage (reopen) {
       return
     }
     taskLog('关闭支付宝，再次打开能量雨界面')
+    home()
+    sleep(1000)
     app.launch(config.package_name)
     sleep(1000)
     commonFunction.killCurrentApp()

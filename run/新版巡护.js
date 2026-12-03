@@ -158,7 +158,8 @@ function clickByOcr (keyword, timeout) {
 function openPatrol () {
   taskLog('进入巡护')
 
-  commonFunction.backHomeIfInVideoPackage()
+  home()
+  sleep(1000)
 
   app.startActivity({
     action: 'VIEW',

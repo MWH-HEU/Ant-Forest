@@ -67,7 +67,7 @@ threads.start(function () {
 
 commonFunctions.showCommonDialogAndWait('自动巡护')
 commonFunctions.listenDelayStart()
-commonFunctions.backHomeIfInVideoPackage()
+// commonFunctions.backHomeIfInVideoPackage()  // 已改为打开页面前强制 home()
 let patrol = new Patrol()
 patrol.exec()
 

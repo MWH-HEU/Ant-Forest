@@ -25,9 +25,9 @@ function taskLog (msg) {
 function killApps () {
   try {
     let success = killProcessUtil.kill(config.package_name || 'com.eg.android.AlipayGphone')
-    debugInfo('支付宝 → ' + (success ? '✓ 已杀掉' : '✗ 失败'))
+    taskLog('支付宝 → ' + (success ? '✓ 已杀掉' : '✗ 失败'))
   } catch (e) {
-    debugInfo('kill进程失败: ' + e)
+    taskLog('kill进程失败: ' + e)
   }
 }
 
@@ -169,11 +169,11 @@ function enterAntForest () {
 
 
   let waitCount = 0
-  while (!widgetUtils.homePageWaiting() && waitCount++ < 10) {
+  while (!widgetUtils.homePageWaiting() && waitCount++ < 6) {
     sleep(2000)
   }
 
-  // while 退出后，waitCount >= 10 说明超时未进入首页
+  // while 退出后，waitCount >= 6 说明超时未进入首页
   if (waitCount >= 6) {
     errorInfo('进入蚂蚁森林失败')
     return false

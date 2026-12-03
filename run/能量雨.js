@@ -43,9 +43,9 @@ function taskLog (msg) {
 function killApps () {
   try {
     let success = killProcessUtil.kill(config.package_name || 'com.eg.android.AlipayGphone')
-    debugInfo('支付宝 → ' + (success ? '✓ 已杀掉' : '✗ 失败'))
+    taskLog('支付宝 → ' + (success ? '✓ 已杀掉' : '✗ 失败'))
   } catch (e) {
-    debugInfo('kill进程失败: ' + e)
+    taskLog('kill进程失败: ' + e)
   }
 }
 

@@ -160,7 +160,7 @@ function enterAntForest () {
 
   let entered = false
   let waitCount = 0
-  while (waitCount++ < 10) {
+  while (waitCount++ < 6) {
     if (widgetUtils.homePageWaiting()) {
       entered = true
       break

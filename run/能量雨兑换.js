@@ -156,43 +156,25 @@ function enterAntForest () {
 
   commonFunction.backHomeIfInVideoPackage()
 
-  let launchAntForest = function () {
-    app.startActivity({
-      action: 'VIEW',
-      data: 'alipays://platformapi/startapp?appId=60000002',
-      packageName: config.package_name
-    })
-    let confirm = widgetUtils.widgetGetOne(/^打开$/, 3000)
-    if (confirm) {
-      automator.clickCenter(confirm)
-    }
+  app.startActivity({
+    action: 'VIEW',
+    data: 'alipays://platformapi/startapp?appId=60000002',
+    packageName: config.package_name
+  })
+
+  let confirm = widgetUtils.widgetGetOne(/^打开$/, 3000)
+  if (confirm) {
+    automator.clickCenter(confirm)
   }
 
-  let waitHome = function (maxTries) {
-    for (let i = 0; i < maxTries; i++) {
-      if (widgetUtils.homePageWaiting()) return true
-      sleep(2000)
-    }
-    return false
+
+  let waitCount = 0
+  while (!widgetUtils.homePageWaiting() && waitCount++ < 10) {
+    sleep(2000)
   }
 
-  // 先回桌面，避免在支付宝/小程序内部再次拉起小程序导致卡在启动页（白底「支」）
-  home()
-  sleep(1000)
-  launchAntForest()
-
-  let entered = waitHome(10)
-
-  // 首次未进入：回桌面后重试一次
-  if (!entered) {
-    errorInfo('首次进入蚂蚁森林失败，回桌面重试一次')
-    home()
-    sleep(1000)
-    launchAntForest()
-    entered = waitHome(10)
-  }
-
-  if (!entered) {
+  // while 退出后，waitCount >= 10 说明超时未进入首页
+  if (waitCount >= 6) {
     errorInfo('进入蚂蚁森林失败')
     return false
   }
@@ -470,242 +452,6 @@ function findAndUseCard (pattern) {
   return false
 }
 
-// ============================================================
-// 通用卡片扫描：文本优先 + 父容器（不依赖 id）
-// ============================================================
-
-// 在子树中查找第一个文本匹配的节点（返回原始 UiObject）
-function findTextNodeIn (node, pattern) {
-  if (!node) return null
-  let text = ''
-  try { text = node.text() || '' } catch (e) {}
-  if (text && pattern.test(text)) return node
-  let count = 0
-  try { count = node.childCount() } catch (e) {}
-  for (let i = 0; i < count; i++) {
-    let child = null
-    try { child = node.child(i) } catch (e) {}
-    if (!child) continue
-    let hit = findTextNodeIn(child, pattern)
-    if (hit) return hit
-  }
-  return null
-}
-
-// 在子树中查找"可见且可点击"的使用按钮
-function findVisibleUseButtonIn (node) {
-  if (!node) return null
-  let text = ''
-  try { text = node.text() || '' } catch (e) {}
-  let clickable = false
-  try { clickable = node.clickable() } catch (e) {}
-  let bounds = null
-  try { bounds = node.bounds() } catch (e) {}
-  if (text === '使用' && clickable && bounds &&
-      bounds.centerX() >= 0 && bounds.centerX() <= config.device_width &&
-      bounds.centerY() >= 0 && bounds.centerY() <= config.device_height) {
-    return node
-  }
-  let count = 0
-  try { count = node.childCount() } catch (e) {}
-  for (let i = 0; i < count; i++) {
-    let child = null
-    try { child = node.child(i) } catch (e) {}
-    if (!child) continue
-    let hit = findVisibleUseButtonIn(child)
-    if (hit) return hit
-  }
-  return null
-}
-
-// 统计子树中匹配 namePattern 的 TextView 数量（用于判断是否已经越过单张卡片）
-function countNameNodesIn (node, namePattern) {
-  if (!node) return 0
-  let count = 0
-  let className = ''
-  try { className = node.className() || '' } catch (e) {}
-  let text = ''
-  try { text = node.text() || '' } catch (e) {}
-  if (className === 'android.widget.TextView' && text && namePattern.test(text)) count++
-  let childCount = 0
-  try { childCount = node.childCount() } catch (e) {}
-  for (let i = 0; i < childCount; i++) {
-    let child = null
-    try { child = node.child(i) } catch (e) {}
-    if (child) count += countNameNodesIn(child, namePattern)
-  }
-  return count
-}
-
-// 名称节点 → 卡片容器：从父级开始最多向上 2 级
-// 子树同时存在"N天后过期"和"可见使用"才命中；只命中一个则视为不可用（可能需滑动）
-function findCardContainer (nameNode, namePattern) {
-  let cur = null
-  try { cur = nameNode.parent() } catch (e) { cur = null }
-  for (let level = 1; level <= 2; level++) {
-    if (!cur) return null
-    if (countNameNodesIn(cur, namePattern) > 1) return null
-    let hasExpire = !!findTextNodeIn(cur, /\d+天后过期/)
-    let useButton = findVisibleUseButtonIn(cur)
-    if (hasExpire && useButton) return cur
-    if (hasExpire || useButton) return null
-    try { cur = cur.parent() } catch (e) { cur = null }
-  }
-  return null
-}
-
-// 扫描当前可见的卡片，返回 [{ name, days, useButton }]
-function collectVisibleCards (namePattern) {
-  let nodes = widgetInspector.detectAllNodesVisible().nodes
-  let cards = []
-  for (let i = 0; i < nodes.length; i++) {
-    let n = nodes[i]
-    if (!n.node || !n.text || n.className !== 'android.widget.TextView' || !namePattern.test(n.text) || !n.bounds) continue
-    let container = findCardContainer(n.node, namePattern)
-    if (!container) continue
-    let expireNode = findTextNodeIn(container, /(\d+)天后过期/)
-    if (!expireNode) continue
-    let expireText = ''
-    try { expireText = expireNode.text() || '' } catch (e) {}
-    let m = expireText.match(/(\d+)天后过期/)
-    if (!m) continue
-    let useButton = findVisibleUseButtonIn(container)
-    if (!useButton) continue
-    cards.push({ name: n.text, days: parseInt(m[1]), useButton: useButton })
-  }
-  return cards
-}
-
-// 背包上滑回顶；不在背包则重进蚂蚁森林 + 背包
-function scrollBackpackToTop () {
-  if (isOnBackpackPage()) {
-    taskLog('背包内上滑回到顶部')
-    let h = config.device_height
-    for (let i = 0; i < 10; i++) {
-      let dist = (0.20 + Math.random() * 0.10) * h
-      let startY = h * (0.65 + Math.random() * 0.05)
-      let endY = Math.min(startY + dist, h * 0.95)
-      automator.gestureUp(Math.round(startY), Math.round(endY), 100 + Math.round(Math.random() * 300))
-      sleep(2000)
-      let visibleNodes = widgetInspector.detectAllNodesVisible().nodes
-      let hasShopEntry = visibleNodes.some(function (n) { return n.text && /活力值积分商店/.test(n.text) && n.bounds })
-      if (hasShopEntry) {
-        for (let j = 0; j < 3; j++) {
-          let d = (0.20 + Math.random() * 0.10) * h
-          let sy = h * (0.65 + Math.random() * 0.05)
-          let ey = Math.min(sy + d, h * 0.95)
-          automator.gestureUp(Math.round(sy), Math.round(ey), 100 + Math.round(Math.random() * 300))
-          sleep(2000)
-        }
-        break
-      }
-    }
-    return true
-  }
-
-  taskLog('不在背包界面，重新进入蚂蚁森林并进入背包')
-  if (!enterAntForest()) return false
-  if (!isOnAntForestPage()) return false
-  sleep(4000)
-  if (!enterBackpack()) return false
-  if (!isOnBackpackPage()) return false
-  sleep(4000)
-  return true
-}
-
-// 从当前列表向下扫描，找到名称+天数都匹配的卡片并点击其"使用"
-function findAndClickCardByDays (namePattern, name, days) {
-  let guard = 0
-  while (guard++ < 60) {
-    let cards = collectVisibleCards(namePattern)
-    for (let i = 0; i < cards.length; i++) {
-      if (cards[i].name === name && cards[i].days === days) {
-        let b = cards[i].useButton.bounds()
-        taskLog('点击卡片"' + name + '"（' + days + '天后过期）的使用按钮')
-        automator.click(b.centerX(), b.centerY())
-        sleep(3000)
-        return true
-      }
-    }
-    let nodes = widgetInspector.detectAllNodesVisible().nodes
-    if (nodes.some(function (n) { return /没有更多了/.test(n.text) })) break
-    let dist = (0.10 + Math.random() * 0.05) * config.device_height
-    let startY = config.device_height * (0.85 + Math.random() * 0.10)
-    automator.gestureDown(Math.round(startY), Math.round(startY - dist), 100 + Math.round(Math.random() * 300))
-    sleep(2000)
-  }
-  return false
-}
-
-// 通用：扫描背包中的卡片，选过期天数最小的一张并使用
-function findAndUseBestCard (namePattern) {
-  taskLog('=== 扫描背包中的卡片: ' + namePattern + ' ===')
-
-  // 阶段1：下滑采集（name|days 去重）
-  let allCards = []
-  let seen = {}
-  let guard = 0
-  while (guard++ < 60) {
-    let cards = collectVisibleCards(namePattern)
-    for (let i = 0; i < cards.length; i++) {
-      let key = cards[i].name + '\u0001' + cards[i].days
-      if (!seen[key]) {
-        seen[key] = true
-        allCards.push(cards[i])
-      }
-    }
-    let nodes = widgetInspector.detectAllNodesVisible().nodes
-    if (nodes.some(function (n) { return /没有更多了/.test(n.text) })) break
-    let dist = (0.10 + Math.random() * 0.05) * config.device_height
-    let startY = config.device_height * (0.85 + Math.random() * 0.10)
-    automator.gestureDown(Math.round(startY), Math.round(startY - dist), 100 + Math.round(Math.random() * 300))
-    sleep(2000)
-  }
-
-  // 阶段2：取最小过期天数；没有带天数的卡片则直接走兜底
-  if (allCards.length === 0) {
-    taskLog('未采集到带过期天数的卡片，回顶后使用兜底方案')
-    scrollBackpackToTop()
-    return findAndUseCard(namePattern)
-  }
-  let target = null
-  for (let i = 0; i < allCards.length; i++) {
-    if (target === null || allCards[i].days < target.days) {
-      target = allCards[i]
-    }
-  }
-  taskLog('共采集到 ' + allCards.length + ' 张卡片，最小过期天数: ' + target.days + '天（' + target.name + '）')
-
-  // 阶段3：回顶
-  if (!scrollBackpackToTop()) {
-    taskLog('回顶失败')
-    return false
-  }
-
-  // 阶段4：定位并点击
-  if (findAndClickCardByDays(namePattern, target.name, target.days)) {
-    return true
-  }
-
-  // 没找到：重进蚂蚁森林 + 背包，再试一次
-  taskLog('未找到目标卡片，重进蚂蚁森林并重进背包')
-  if (!enterAntForest()) return false
-  if (!isOnAntForestPage()) return false
-  sleep(4000)
-  if (!enterBackpack()) return false
-  if (!isOnBackpackPage()) return false
-  sleep(4000)
-
-  if (findAndClickCardByDays(namePattern, target.name, target.days)) {
-    return true
-  }
-
-  // 仍未找到：回顶后用 findAndUseCard 兜底（点任意一张）
-  taskLog('仍未找到目标卡片，回顶后使用兜底方案')
-  scrollBackpackToTop()
-  return findAndUseCard(namePattern)
-}
-
 // 点击"立即使用"弹窗
 function clickUseNow () {
   sleep(2000)
@@ -880,99 +626,87 @@ function enterVitalityShopByScrollUp () {
   return isOnVitalityShopPage()
 }
 
-// 能量雨：点击商店中的次卡并完成兑换（不含最终使用）
-function exchangeEnergyRainCard () {
-  let cardResult = clickEnergyRainCard()
-  if (cardResult === 'already_exchanged') return 'already_exchanged'
-  if (!cardResult) return false
-  return confirmExchange()
-}
+// 能量雨次卡流程
+function doEnergyRainExchange () {
+  taskLog('========== 能量雨次卡 开始 ==========')
 
-// 任务配置：能量雨次卡（统一结构，方便以后扩展）
-const CARD_TASKS = [
-  {
-    label: '能量雨次卡',
-    namePattern: /能量雨/,
-    usedPattern: /使用了.*能量雨机会/,
-    enabled: function () { return ENABLE_ENERGY_RAIN_EXCHANGE },
-    exchange: function () { return exchangeEnergyRainCard() },
-    afterUse: function () {}
-  }
-]
-
-// 通用任务流程：检查 -> 进背包 -> 查找并使用 -> 兑换 -> 再次查找并使用
-function doCardTask (task) {
-  taskLog('========== ' + task.label + ' 开始 ==========')
-
-  if (hasUsedItemToday(task.usedPattern)) {
-    taskLog(task.label + '：当天已使用，跳过兑换')
+  // 判断当天是否已使用能量雨机会，已使用则退出当前主函数
+  if (hasUsedItemToday(/使用了.*能量雨机会/)) {
+    taskLog('能量雨：当天已使用，跳过兑换')
     return true
   }
 
   taskLog('=== 进入蚂蚁森林并进入背包 ===')
   if (!enterAntForest()) {
-    LogFloaty.pushErrorLog(task.label + '：无法进入蚂蚁森林')
+    LogFloaty.pushErrorLog('能量雨：无法进入蚂蚁森林')
     return false
   }
+  // 判断是否在蚂蚁森林界面
   if (!isOnAntForestPage()) {
     return false
   }
   sleep(4000)
   if (!enterBackpack()) {
-    LogFloaty.pushErrorLog(task.label + '：无法进入背包页面')
+    LogFloaty.pushErrorLog('能量雨：无法进入背包页面')
     return false
   }
+  // 判断是否已进入背包界面
   if (!isOnBackpackPage()) {
-    LogFloaty.pushErrorLog(task.label + '：未在背包界面')
+    LogFloaty.pushErrorLog('能量雨：未在背包界面')
     return false
   }
   sleep(4000)
 
-  taskLog('=== 检查背包中是否有已有卡片 ===')
-  if (findAndUseBestCard(task.namePattern)) {
+  taskLog('=== 检查背包中是否有已有能量雨卡片 ===')
+  let hasRainCard = findAndUseCard(/.*能量雨.*共\d+个.*使用/)
+
+  if (hasRainCard) {
     taskLog('=== 点击"立即使用" ===')
     if (!clickUseNow()) {
-      LogFloaty.pushErrorLog(task.label + '：点击立即使用失败')
+      LogFloaty.pushErrorLog('能量雨：点击立即使用失败')
       return false
     }
-    task.afterUse()
-    taskLog(task.label + ' 已成功使用！')
+    taskLog('能量雨次卡已成功使用！')
     return true
   }
 
-  taskLog('背包中未找到卡片，开始兑换流程')
+  taskLog('背包中未找到能量雨机会卡片，开始兑换流程')
 
   taskLog('=== 重新进入背包并点击"活力值积分商店" ===')
   if (!enterVitalityShopByScrollUp()) {
     taskLog('上滑进入商店失败，改用兜底方案')
     if (!clickExchangeWithVitality()) {
-      LogFloaty.pushErrorLog(task.label + '：无法进入活力值积分商店页面')
+      LogFloaty.pushErrorLog('能量雨：无法进入活力值积分商店页面')
       return false
     }
   }
 
-  let result = task.exchange()
-  if (result === 'already_exchanged') {
-    taskLog(task.label + ' 已达上限，跳过兑换')
+  taskLog('=== 点击能量雨次卡的"兑换" ===')
+  let cardResult = clickEnergyRainCard()
+  if (cardResult === 'already_exchanged') {
+    taskLog('能量雨次卡已达上限，跳过兑换')
+    return true
+  } else if (!cardResult) {
+    LogFloaty.pushErrorLog('能量雨：无法点击能量雨次卡的兑换')
+    return false
+  } else {
+    taskLog('=== 兑换并立即使用 ===')
+    if (!confirmExchange()) {
+      LogFloaty.pushErrorLog('能量雨：兑换流程异常')
+      return false
+    }
+    taskLog('=== 在背包中查找并使用能量雨机会 ===')
+    if (!findAndUseCard(/.*能量雨.*共\d+个.*使用/)) {
+      LogFloaty.pushErrorLog('能量雨：未找到能量雨机会卡片')
+      return false
+    }
+    if (!clickUseNow()) {
+      LogFloaty.pushErrorLog('能量雨：点击立即使用失败')
+      return false
+    }
+    taskLog('能量雨次卡已成功使用！')
     return true
   }
-  if (!result) {
-    LogFloaty.pushErrorLog(task.label + '：兑换流程异常')
-    return false
-  }
-
-  taskLog('=== 在背包中查找并使用卡片 ===')
-  if (!findAndUseBestCard(task.namePattern)) {
-    LogFloaty.pushErrorLog(task.label + '：未找到卡片')
-    return false
-  }
-  if (!clickUseNow()) {
-    LogFloaty.pushErrorLog(task.label + '：点击立即使用失败')
-    return false
-  }
-  task.afterUse()
-  taskLog(task.label + ' 已成功使用！')
-  return true
 }
 
 // 切换为个人版（组队版下部分控件不存在，如森林动态）
@@ -1029,11 +763,8 @@ function main () {
   let wasGroupMode = switchToPersonalVersion()
 
   try {
-    for (let i = 0; i < CARD_TASKS.length; i++) {
-      let task = CARD_TASKS[i]
-      if (task.enabled()) {
-        doCardTask(task)
-      }
+    if (ENABLE_ENERGY_RAIN_EXCHANGE) {
+      doEnergyRainExchange()
     }
   } finally {
     // 原为组队版则切回组队版

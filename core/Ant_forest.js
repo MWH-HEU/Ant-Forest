@@ -980,10 +980,10 @@ function Ant_forest () {
       logFloaty.pushLog('找到可收取的双倍能量，能量值：' + doubleEnergy.text())
       let bd = doubleEnergy.bounds()
       if (automator.checkCenterClickable(doubleEnergy)) {
-        WarningFloaty.addRectangle('双倍能量', [bd.left, bd.right, bd.width(), bd.height()])
+        WarningFloaty.addRectangle('双倍能量', [bd.left, bd.top, bd.width(), bd.height()])
         automator.clickCenter(doubleEnergy)
       } else {
-        logFloaty.pushLog('双倍能量位置不可点击 当前不收取:' + [bd.left, bd.right, bd.width(), bd.height()])
+        logFloaty.pushLog('双倍能量位置不可点击 当前不收取:' + [bd.left, bd.top, bd.width(), bd.height()])
       }
     } else {
       logFloaty.pushLog('未能找到可收取的双倍能量')

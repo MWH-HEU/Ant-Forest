@@ -4,7 +4,7 @@
  * 复活好友能量，每次获得5g
  *
  * 流程：
- *   首次：进入蚂蚁森林 → 收取自己能量 → 进入总能量榜
+ *   首次：进入蚂蚁森林 → 收取自己能量 → 进入总能量榜（失败则重进蚂蚁森林再试一次，仍失败才退出）
  *   循环（直到今日剩余次数用完、找不到+5g或进入总榜失败退出；解析不到剩余次数时按复活6次兜底）：
  *     1. 查找+5g（优先模板图片匹配 rebirth_5g.data，失败回退findColor找橙色#FF8F00），连续2次没找到检查"没有更多了"，找"没有更多了"最多下滑30次
  *        找到后取第一个，进入好友森林复活
@@ -538,7 +538,7 @@ function main() {
   let remainCount = -1
   let roundCount = 0
 
-  // 首次进入：进入蚂蚁森林 → 收取自己的能量 → 进入总能量榜（仅执行一次）
+  // 首次进入：进入蚂蚁森林 → 收取自己的能量 → 进入总能量榜（失败重进蚂蚁森林重试一次，仍失败则退出）
   if (!enterAntForest()) {
     errorInfo('进入蚂蚁森林失败，结束脚本')
     exitScript()
@@ -546,8 +546,17 @@ function main() {
   collectOwnEnergy()
   sleep(2000)
   if (!enterEnergyRankFirstTime()) {
-    errorInfo('进入总能量榜失败，结束脚本')
-    exitScript()
+    taskLog('首次进入总能量榜失败，重进蚂蚁森林再试一次')
+    // 直接重新进入蚂蚁森林
+    if (!enterAntForest()) {
+      errorInfo('重新进入蚂蚁森林失败，结束脚本')
+      exitScript()
+    }
+    // 再次尝试进入总能量榜，仍失败则退出
+    if (!enterEnergyRankFirstTime()) {
+      errorInfo('再次进入总能量榜失败，结束脚本')
+      exitScript()
+    }
   }
 
   while (true) {

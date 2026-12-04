@@ -190,7 +190,8 @@ StrollScanner.prototype.collectTargetFriend = function () {
     if (alternativeFriendOrDone === 2) {
       debugInfo('逛一逛啥也没有，不再瞎逛')
       ended = true
-      this.checkDailyReward()
+      // OCR识别"领取"领取逛一逛每日奖励，暂不使用
+      // this.checkDailyReward()
     }
     if (this.checkAndCollectRain()) {
       ended = true
@@ -273,8 +274,8 @@ StrollScanner.prototype.collectTargetFriend = function () {
     this.first_check = false
   }
   let result = this.doCollectTargetFriend(obj)
-  if (!this.collect_any) {
-    // 未收取任何能量，可能在保护罩或者白名单中，亦或者发生了异常或识别出错 将其放入重复队列
+  if (!this.current_friend_collected) {
+    // 当前好友未收到能量（组队模式、保护罩、非好友首页等无法判定的情况不计入）
     this.duplicateChecker.pushIntoDuplicated(obj)
   } else {
     this.duplicateChecker.resetAll()

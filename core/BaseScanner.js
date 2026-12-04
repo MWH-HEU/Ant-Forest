@@ -44,6 +44,7 @@ const BaseScanner = function () {
   this.increased_energy = 0
   this.current_time = 0
   this.collect_any = false
+  this.current_friend_collected = true
   this.nocollect_count = 0
   this.min_countdown = 10000
   this.lost_reason = ''
@@ -910,6 +911,7 @@ const BaseScanner = function () {
   this.doCollectTargetFriend = function (obj, toastListenThread) {
     debugInfo(['准备开始收取好友：「{}」', obj.name])
     this.target = obj.name
+    this.current_friend_collected = true
     let regetFriendName = this.getFriendName()
     if (regetFriendName != obj.name) {
       if (regetFriendName == false) {
@@ -1022,6 +1024,7 @@ const BaseScanner = function () {
         YoloTrainHelper.saveImage(screen, '好友界面有可收取能量球')
       }
     } else {
+      this.current_friend_collected = false
       warnInfo(['未收取能量，可能有森林赠礼，延迟等待动画'], true)
       sleep(1500)
       YoloTrainHelper.saveImage(_commonFunctions.captureScreen(), '未能收取能量', 'friend_no_energy', _config.save_no_energy_train_data)

@@ -7,9 +7,9 @@
  *   1. 打开森林集市（enterMarket，沿用旧脚本 intent 方式），第一次进入时重新进入一次以刷新页面，
  *      再判断是否在页面，不在则 exitScript 退出。
  *   2. 始终为真的 while 循环，调用 findAndExecuteTasks 判断任务：
- *      2.1 检测到"浏览商品\d+s得能量" → BrowserExecutor，checkAndClickIfTaskEnd 为真后等待2s继续循环
+ *      2.1 检测到"浏览商品\d+s" → BrowserExecutor，checkAndClickIfTaskEnd 为真后等待2s继续循环
  *      2.2 检测到"点击"与"即可获得"同行 → ClickExecutor，判断任务完成后等待4s继续循环
- *      2.3 同时检测到"任务已完成.*能量.*"与"可领取" → 点击可领取，等待5s继续循环
+ *      2.3 同时检测到"任务已完成.*能量.*"与"可领取"/"立即领取" → 命中即点击，等待5s继续循环
  *      2.4 其他情况视为任务完成，退出循环
  *   3. 打开蚂蚁森林收取能量（collectOwnEnergy，循环4次），isOnAntForestPage 判断是否在蚂蚁森林主页
  */
@@ -101,7 +101,7 @@ function findAndClickByTextVisible (pattern) {
 // ============ 打开森林集市（形如 enterAntForest 格式） ============
 
 /**
- * 打开森林集市：intent直达 + 点"打开"对话框 + 等待首页 + 校验"绿色商品"
+ * 打开森林集市：intent直达 + 点"打开"对话框 + 校验"绿色商品"
  * 失败直接返回 false，不做多次重试
  * @returns {boolean} 是否成功打开并进入森林集市页面
  */
@@ -209,17 +209,17 @@ function isOnAntForestPage () {
 
 /**
  * 检测"任务已完成.*能量.*"，检测到后重新进入森林集市（完整进入流程，重进后自动回到最上方），
- * 点击"可领取"领取奖励，再等待"奖励已发放.*蚂蚁森林收取"消失（领取完成）
+ * 命中"可领取"或"立即领取"即点击领取奖励，再等待"奖励已发放.*蚂蚁森林收取"消失（领取完成）
  * @returns {boolean} 是否检测到并处理了任务完成
  */
 function checkAndClickIfTaskEnd () {
   if (widgetUtils.widgetWaiting('任务已完成.*能量.*', '任务完成', 10000)) {
     sleep(2000)
-    // 重新进入森林集市（重进后自动回到最上方，可看到"可领取"按钮）
+    // 重新进入森林集市（重进后自动回到最上方，可看到"可领取""立即领取"按钮）
     taskLog('检测到任务已完成，重新进入森林集市')
     enterMarketAndCheck()
-    // 点击"可领取"领取奖励
-    findAndClickByTextVisible(/^可领取$/)
+    // 命中"可领取"或"立即领取"即点击领取奖励
+    findAndClickByTextVisible(/^(可领取|立即领取)$/)
     sleep(5000)
     // 等待"奖励已发放.*蚂蚁森林收取"消失（领取完成、提示关闭）
     while (widgetUtils.widgetWaiting('奖励已发放.*蚂蚁森林收取', '奖励已发放', 1000)) {
@@ -235,7 +235,7 @@ function checkAndClickIfTaskEnd () {
  */
 function BrowserExecutor () {
   taskLog('找到了倒计时控件，开始浏览商品')
-  while (widgetUtils.widgetGetOne('浏览商品\\d+s得能量', 1000)) {
+  while (widgetUtils.widgetGetOne('浏览商品\\d+s', 1000)) {
     // 只保持在 greenItem 中
     let target = widgetUtils.widgetGetById('greenItem', 1000)
     if (target) {
@@ -335,9 +335,9 @@ function clickGoodDetail () {
 
 /**
  * 查找并执行任务，返回是否执行了任务
- * 2.1 浏览商品\d+s得能量 → BrowserExecutor，checkAndClickIfTaskEnd 为真后等待2s继续循环
+ * 2.1 浏览商品\d+s → BrowserExecutor，checkAndClickIfTaskEnd 为真后等待2s继续循环
  * 2.2 "点击"与"即可获得"同行 → ClickExecutor，判断任务完成后等待4s继续循环
- * 2.3 同时检测到"任务已完成.*能量.*"与"可领取" → 点击可领取，等待5s继续循环
+ * 2.3 同时检测到"任务已完成.*能量.*"与"可领取"/"立即领取" → 命中即点击，等待5s继续循环
  * 2.4 其他情况视为任务完成，返回 false 退出循环
  * @returns {boolean} 是否找到并执行了任务（false 表示任务完成，退出循环）
  */
@@ -348,12 +348,13 @@ function findAndExecuteTasks () {
     return false
   }
 
-  // 2.3 同时检测到"任务已完成.*能量.*"与"可领取"，点击可领取，等待5s继续循环
+  // 2.3 同时检测到"任务已完成.*能量.*"与"可领取"/"立即领取"，命中即点击，等待5s继续循环
   let hasTaskDone = allNodes.some(function (n) { return /任务已完成.*能量.*/.test(n.text) })
-  let hasClaim = allNodes.some(function (n) { return n.text === '可领取' })
+  let hasClaim = allNodes.some(function (n) { return /^(可领取|立即领取)$/.test(n.text) })
   if (hasTaskDone && hasClaim) {
-    taskLog('同时检测到"任务已完成.*能量.*"与"可领取"，点击可领取')
-    findAndClickByTextVisible(/^可领取$/)
+    taskLog('同时检测到"任务已完成.*能量.*"与"可领取"/"立即领取"，命中即点击')
+    // 命中"可领取"或"立即领取"即点击
+    findAndClickByTextVisible(/^(可领取|立即领取)$/)
     sleep(5000)
     // 等待"奖励已发放.*蚂蚁森林收取"消失（领取完成、提示关闭）
     while (widgetUtils.widgetWaiting('奖励已发放.*蚂蚁森林收取', '奖励已发放', 1000)) {
@@ -362,9 +363,9 @@ function findAndExecuteTasks () {
     return true
   }
 
-  // 2.1 检测到"浏览商品\d+s得能量" → BrowserExecutor
+  // 2.1 检测到"浏览商品\d+s" → BrowserExecutor
   for (let node of allNodes) {
-    if (/浏览商品\d+s得能量/.test(node.text)) {
+    if (/浏览商品\d+s/.test(node.text)) {
       taskLog('检测到浏览商品任务，执行浏览任务')
       BrowserExecutor()
       // checkAndClickIfTaskEnd 为真（已点击"任务已完成"）后等待2s继续循环

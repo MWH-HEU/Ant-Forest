@@ -1026,15 +1026,23 @@ const BaseScanner = function () {
     } else {
       this.current_friend_collected = false
       warnInfo(['未收取能量，可能有森林赠礼，延迟等待动画'], true)
-      sleep(1500)
-      YoloTrainHelper.saveImage(_commonFunctions.captureScreen(), '未能收取能量', 'friend_no_energy', _config.save_no_energy_train_data)
       this.nocollect_count++
       if (!this.collect_any && this.nocollect_count >= 3) {
         warnInfo(['如果你首次使用，且无法收取能量，请检查并关闭MIUI电诈防护功能，具体见可视化配置中常见问题，不要再单独来问，谢谢'], true)
       }
     }
+    // 是否需要校验森林赠礼：开启开关则每个好友都查，否则沿用"整场未收到能量才查"
+    let needGiftCheck = _config.check_plant_reward_every_friend || !this.collect_any
+    // 需要查赠礼时统一等待，等收取动画播完再截图
+    if (needGiftCheck) {
+      sleep(1000)
+    }
+    // 未收到能量时保存训练图（保持在等待之后截图）
+    if (!this.current_friend_collected) {
+      YoloTrainHelper.saveImage(_commonFunctions.captureScreen(), '未能收取能量', 'friend_no_energy', _config.save_no_energy_train_data)
+    }
     // 校验是否有森林赠礼
-    if (!this.collect_any && this.checkForPlantReward()) {
+    if (needGiftCheck && this.checkForPlantReward()) {
       infoLog(['好友「{}」有森林赠礼，已领取', obj.name])
     }
     screen && screen.recycle()
@@ -1110,8 +1118,10 @@ const BaseScanner = function () {
         automator.clickCenter(gotItBtn)
         sleep(300)
       }
+      screen.recycle()
       return true
     }
+    screen.recycle()
     return false
   }
 }

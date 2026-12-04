@@ -181,6 +181,8 @@ let default_config = {
   collect_rain_when_stroll: true,
   // 逛一逛结束后重复一遍
   recheck_after_stroll: false,
+  // 是否始终检查森林赠礼（不限于本次未收到能量的好友）
+  check_plant_reward_every_friend: false,
   stroll_end_ui_content: '找能量共获得.*',
   stroll_end_back_button: '^(返回(我的|蚂蚁)森林>?|去蚂蚁森林.*)$',
   stroll_button_regenerate: true,

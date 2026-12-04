@@ -298,6 +298,7 @@ const CollectConfig = {
         not_collect_self: true,
         recheck_after_stroll: false,
         collect_rain_when_stroll: true,
+        check_plant_reward_every_friend: false,
         double_check_collect: true,
         fast_collect_mode: true,
         merge_countdown_by_gaps: true,
@@ -427,6 +428,8 @@ const CollectConfig = {
         <switch-cell title="是否强制开启组队模式" v-model="configs.force_group_mode"/>
         <tip-block>当前版本仅通过逛一逛收取，排行榜中只识别倒计时信息不识别帮收和可收取，有一定几率会漏收倒计时刚刚结束的能量</tip-block>
         <switch-cell title="逛一逛结束后重复一遍" v-model="configs.recheck_after_stroll" label="逛一逛收集到能量后，重复逛一逛避免漏收倒计时刚刚结束的能量" title-style="flex:3.5;" />
+        <tip-block>默认只在好友本次未收到能量时才检测森林赠礼；开启后每个好友都会检测，每个好友约增加1秒耗时</tip-block>
+        <switch-cell title="是否始终检查森林赠礼" v-model="configs.check_plant_reward_every_friend" />
         <switch-cell title="不去排行榜获取倒计时数据" v-model="configs.no_friend_list_countdown"/>
         <template v-if="!configs.no_friend_list_countdown">
         <number-field v-model="configs.friend_list_countdown_timeout" label="排行榜获取倒计时超时时间" label-width="12em" placeholder="请输入超时时间" >

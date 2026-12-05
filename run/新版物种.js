@@ -626,48 +626,26 @@ function synthesizeMedal () {
   return true
 }
 
-// 判断是否已集齐卡片：在"抽好友卡片"的右侧及下方匹配"数字/数字"，两数相等则已集齐；已集齐后合成勋章
+// 判断是否已集齐卡片：遍历"收集进度"文本，存在"数字/数字"且两数相等则已集齐；已集齐后合成勋章
 function checkCardCollected () {
   let result = widgetInspector.detectAllNodesVisible()
-  let anchor = null // "抽好友卡片" 节点
 
   for (let n of result.nodes) {
-    if (!n.text || !n.bounds) continue
-    if (/^抽好友卡片$/.test(n.text)) {
-      anchor = n
-      break
+    if (!n.text || !/收集进度/.test(n.text)) continue
+    let m = n.text.match(/(\d+)\s*[\/／]\s*(\d+)/)
+    if (!m) continue
+    let a = parseInt(m[1], 10)
+    let b = parseInt(m[2], 10)
+    taskLog('收集进度"' + n.text + '": ' + a + '/' + b)
+    if (a === b) {
+      taskLog('已集齐卡片（' + a + '/' + b + '），任务完成')
+      // 集齐后合成勋章
+      synthesizeMedal()
+      return true
     }
   }
 
-  if (!anchor) {
-    taskLog('未找到"抽好友卡片"锚点，无法判断是否集齐')
-    return false
-  }
-
-  taskLog('"抽好友卡片"锚点：centerX=' + anchor.bounds.centerX() + '，centerY=' + anchor.bounds.centerY())
-
-  // 在锚点右侧且下方找"数字/数字"文本，且两数相等
-  for (let n of result.nodes) {
-    if (!n.text || !n.bounds) continue
-    if (n === anchor) continue
-    let isRight = n.bounds.centerX() > anchor.bounds.centerX()
-    let isBelow = n.bounds.centerY() > anchor.bounds.centerY()
-    if (!isRight || !isBelow) continue
-    let m = n.text.match(/^(\d+)\/(\d+)$/)
-    if (m) {
-      let a = parseInt(m[1], 10)
-      let b = parseInt(m[2], 10)
-      taskLog('检测到"' + n.text + '"（X=' + n.bounds.centerX() + '，Y=' + n.bounds.centerY() + '）')
-      if (a === b) {
-        taskLog('已集齐卡片（' + a + '/' + b + '），任务完成')
-        // 集齐后合成勋章
-        synthesizeMedal()
-        return true
-      }
-    }
-  }
-
-  taskLog('未检测到已集齐（两数相等的"数字/数字"）')
+  taskLog('未检测到已集齐的收集进度')
   return false
 }
 

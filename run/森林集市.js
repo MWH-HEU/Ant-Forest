@@ -7,7 +7,7 @@
  *   1. 打开森林集市（enterMarket，沿用旧脚本 intent 方式），第一次进入时重新进入一次以刷新页面，
  *      再判断是否在页面，不在则 exitScript 退出。
  *   2. 始终为真的 while 循环，调用 findAndExecuteTasks 判断任务：
- *      2.1 检测到"浏览商品\d+s" → BrowserExecutor，checkAndClickIfTaskEnd 为真后等待2s继续循环
+ *      2.1 检测到"浏览"与"即可获得"同行 → BrowserExecutor，checkAndClickIfTaskEnd 为真后等待2s继续循环
  *      2.2 检测到"点击"与"即可获得"同行 → ClickExecutor，判断任务完成后等待4s继续循环
  *      2.3 同时检测到"任务已完成.*能量.*"与"可领取"/"立即领取" → 命中即点击，等待5s继续循环
  *      2.4 其他情况视为任务完成，退出循环
@@ -231,11 +231,11 @@ function checkAndClickIfTaskEnd () {
 }
 
 /**
- * 浏览商品任务：点击 greenItem → 上下滑动8轮 → 上滑到顶 → 判断任务是否完成（while循环，无次数限制）
+ * 浏览商品任务：点击 greenItem → 上下滑动8轮 → 上滑到顶 → 判断任务是否完成（while"即可获得"存在时循环，无次数限制）
  */
 function BrowserExecutor () {
   taskLog('找到了倒计时控件，开始浏览商品')
-  while (widgetUtils.widgetGetOne('浏览商品\\d+s', 1000)) {
+  while (widgetUtils.widgetGetOne('即可获得', 1000)) {
     // 只保持在 greenItem 中
     let target = widgetUtils.widgetGetById('greenItem', 1000)
     if (target) {
@@ -287,27 +287,28 @@ function ClickExecutor () {
 }
 
 /**
- * 判断"点击"与"即可获得"是否在同一行（y坐标明确相等）
+ * 判断指定任务文本与"即可获得"是否在同一行（y坐标明确相等）
+ * @param {RegExp} taskPattern - 任务文本匹配正则，如 /浏览/、/^点击$/
  * @returns {boolean} 是否同行
  */
-function isClickTaskSameLine () {
+function isTaskSameLine (taskPattern) {
   let allNodes = widgetInspector.detectAllNodesVisible().nodes
   if (!allNodes || allNodes.length === 0) {
     return false
   }
-  let clickY = -1
+  let taskY = -1
   for (let node of allNodes) {
-    if (node.text === '点击') {
-      clickY = node.bounds.centerY()
+    if (taskPattern.test(node.text)) {
+      taskY = node.bounds.centerY()
       break
     }
   }
-  if (clickY < 0) {
+  if (taskY < 0) {
     return false
   }
   for (let node of allNodes) {
     if (/即可获得/.test(node.text)) {
-      if (node.bounds.centerY() === clickY) {
+      if (node.bounds.centerY() === taskY) {
         return true
       }
     }
@@ -335,7 +336,7 @@ function clickGoodDetail () {
 
 /**
  * 查找并执行任务，返回是否执行了任务
- * 2.1 浏览商品\d+s → BrowserExecutor，checkAndClickIfTaskEnd 为真后等待2s继续循环
+ * 2.1 "浏览"与"即可获得"同行 → BrowserExecutor，checkAndClickIfTaskEnd 为真后等待2s继续循环
  * 2.2 "点击"与"即可获得"同行 → ClickExecutor，判断任务完成后等待4s继续循环
  * 2.3 同时检测到"任务已完成.*能量.*"与"可领取"/"立即领取" → 命中即点击，等待5s继续循环
  * 2.4 其他情况视为任务完成，返回 false 退出循环
@@ -363,21 +364,19 @@ function findAndExecuteTasks () {
     return true
   }
 
-  // 2.1 检测到"浏览商品\d+s" → BrowserExecutor
-  for (let node of allNodes) {
-    if (/浏览商品\d+s/.test(node.text)) {
-      taskLog('检测到浏览商品任务，执行浏览任务')
-      BrowserExecutor()
-      // checkAndClickIfTaskEnd 为真（已点击"任务已完成"）后等待2s继续循环
-      if (checkAndClickIfTaskEnd()) {
-        sleep(2000)
-      }
-      return true
+  // 2.1 检测到"浏览"与"即可获得"同行 → BrowserExecutor
+  if (isTaskSameLine(/浏览/)) {
+    taskLog('检测到"浏览"与"即可获得"同行，执行浏览任务')
+    BrowserExecutor()
+    // checkAndClickIfTaskEnd 为真（已点击"任务已完成"）后等待2s继续循环
+    if (checkAndClickIfTaskEnd()) {
+      sleep(2000)
     }
+    return true
   }
 
   // 2.2 检测到"点击"与"即可获得"同行 → ClickExecutor
-  if (isClickTaskSameLine()) {
+  if (isTaskSameLine(/^点击$/)) {
     taskLog('检测到"点击"与"即可获得"同行，执行点击任务')
     ClickExecutor()
     // checkAndClickIfTaskEnd 为真（已点击"任务已完成"）后等待4s继续循环

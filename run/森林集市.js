@@ -7,8 +7,8 @@
  *   1. 打开森林集市（enterMarket，沿用旧脚本 intent 方式），第一次进入时重新进入一次以刷新页面，
  *      再判断是否在页面，不在则 exitScript 退出。
  *   2. 始终为真的 while 循环，调用 findAndExecuteTasks 判断任务：
- *      2.1 检测到"浏览"与"即可获得"同行 → BrowserExecutor，checkAndClickIfTaskEnd 为真后等待2s继续循环
- *      2.2 检测到"点击"与"即可获得"同行 → ClickExecutor，判断任务完成后等待4s继续循环
+ *      2.1 检测到"浏览"与"即可获得"同行 → BrowserExecutor，checkAndClickIfTaskEnd 为真后等待2s继续循环，超过3轮未完成则结束任务循环
+ *      2.2 检测到"点击"与"即可获得"同行 → ClickExecutor，判断任务完成后等待4s继续循环，超过3轮未完成则结束任务循环
  *      2.3 同时检测到"任务已完成.*能量.*"与"可领取"/"立即领取" → 命中即点击，等待5s继续循环
  *      2.4 其他情况视为任务完成，退出循环
  *   3. 打开蚂蚁森林收取能量（collectOwnEnergy，循环4次），isOnAntForestPage 判断是否在蚂蚁森林主页
@@ -231,11 +231,19 @@ function checkAndClickIfTaskEnd () {
 }
 
 /**
- * 浏览商品任务：点击 greenItem → 上下滑动8轮 → 上滑到顶 → 判断任务是否完成（while"即可获得"存在时循环，无次数限制）
+ * 浏览商品任务：点击 greenItem → 上下滑动8轮 → 上滑到顶 → 判断任务是否完成
+ * 最多执行3轮，超过3轮仍未完成视为失败
+ * @returns {boolean} 是否正常完成（false 表示超过3轮仍未完成）
  */
 function BrowserExecutor () {
   taskLog('找到了倒计时控件，开始浏览商品')
+  let round = 0
   while (widgetUtils.widgetGetOne('即可获得', 1000)) {
+    // 超过3轮仍未完成，视为失败
+    if (++round > 3) {
+      LogFloaty.pushErrorLog('浏览商品任务超过3轮仍未完成，视为失败')
+      return false
+    }
     // 只保持在 greenItem 中
     let target = widgetUtils.widgetGetById('greenItem', 1000)
     if (target) {
@@ -260,34 +268,48 @@ function BrowserExecutor () {
     // 判断任务是否完成
     checkAndClickIfTaskEnd()
   }
+  return true
 }
 
 /**
- * 点击商品任务：点击"到手价|入会价|优惠后|补贴后|天猫加补后|绿色制造|绿色运输|绿色有机"商品 → 返回 → 判断任务是否完成（while循环，无次数限制）
+ * 点击商品任务：点击"到手价|入会价|优惠后|补贴后|天猫加补后|绿色制造|绿色运输|绿色有机"商品 → 返回 → 判断任务是否完成
+ * 最多执行3轮，超过3轮仍未完成视为失败
+ * @returns {boolean} 是否正常完成（false 表示超过3轮仍未完成）
  */
 function ClickExecutor () {
   taskLog('点击商品进行浏览')
+  let round = 0
   while (widgetUtils.widgetGetOne('点击', 1000)) {
+    // 超过3轮仍未完成，视为失败
+    if (++round > 3) {
+      LogFloaty.pushErrorLog('点击商品任务超过3轮仍未完成，视为失败')
+      return false
+    }
     // 每轮点击3次商品
     let clickCount = 3
     while (clickCount-- > 0) {
       if (!clickGoodDetail()) {
         LogFloaty.pushWarningLog('点击商品失败，尝试切换到其他tab')
-        let greenfood = widgetUtils.widgetGetById('greenFood', 1000)
-        if (greenfood) {
-          greenfood.click()
-          sleep(2000)
-          clickGoodDetail()
+        // 遍历尝试各个tab，切换成功后重新点击
+        let tabs = ['绿色商品', '绿色快消', '绿色食品', '绿色家电']
+        for (let i = 0; i < tabs.length; i++) {
+          if (findAndClickByTextVisible(new RegExp('^' + tabs[i] + '$'))) {
+            sleep(2000)
+            clickGoodDetail()
+            break
+          }
         }
       }
     }
     // 3次点击结束后判断任务是否完成
     checkAndClickIfTaskEnd()
   }
+  return true
 }
 
 /**
- * 判断指定任务文本与"即可获得"是否在同一行（y坐标明确相等）
+ * 判断指定任务文本与"即可获得"是否同行
+ * 两边都可能有多个节点，任意一对 y 坐标差值小于 50 即视为同行
  * @param {RegExp} taskPattern - 任务文本匹配正则，如 /浏览/、/^点击$/
  * @returns {boolean} 是否同行
  */
@@ -296,19 +318,21 @@ function isTaskSameLine (taskPattern) {
   if (!allNodes || allNodes.length === 0) {
     return false
   }
-  let taskY = -1
+  let taskYs = []
+  let rewardYs = []
   for (let node of allNodes) {
+    if (!node.bounds) continue
+    let y = node.bounds.centerY()
     if (taskPattern.test(node.text)) {
-      taskY = node.bounds.centerY()
-      break
+      taskYs.push(y)
+    }
+    if (/即可获得/.test(node.text)) {
+      rewardYs.push(y)
     }
   }
-  if (taskY < 0) {
-    return false
-  }
-  for (let node of allNodes) {
-    if (/即可获得/.test(node.text)) {
-      if (node.bounds.centerY() === taskY) {
+  for (let i = 0; i < taskYs.length; i++) {
+    for (let j = 0; j < rewardYs.length; j++) {
+      if (Math.abs(taskYs[i] - rewardYs[j]) < 50) {
         return true
       }
     }
@@ -330,14 +354,18 @@ function clickGoodDetail () {
     return true
   } else {
     LogFloaty.pushErrorLog('未找到可点击商品')
+    // 下滑一次，尝试加载出可点击的商品
+    let h = config.device_height
+    automator.randomScrollDown(0.7 * h, 0.8 * h, 0.2 * h, 0.3 * h)
+    sleep(1000)
   }
   return false
 }
 
 /**
  * 查找并执行任务，返回是否执行了任务
- * 2.1 "浏览"与"即可获得"同行 → BrowserExecutor，checkAndClickIfTaskEnd 为真后等待2s继续循环
- * 2.2 "点击"与"即可获得"同行 → ClickExecutor，判断任务完成后等待4s继续循环
+ * 2.1 "浏览"与"即可获得"同行 → BrowserExecutor，checkAndClickIfTaskEnd 为真后等待2s继续循环；超过3轮未完成则返回 false 退出循环
+ * 2.2 "点击"与"即可获得"同行 → ClickExecutor，判断任务完成后等待4s继续循环；超过3轮未完成则返回 false 退出循环
  * 2.3 同时检测到"任务已完成.*能量.*"与"可领取"/"立即领取" → 命中即点击，等待5s继续循环
  * 2.4 其他情况视为任务完成，返回 false 退出循环
  * @returns {boolean} 是否找到并执行了任务（false 表示任务完成，退出循环）
@@ -367,7 +395,10 @@ function findAndExecuteTasks () {
   // 2.1 检测到"浏览"与"即可获得"同行 → BrowserExecutor
   if (isTaskSameLine(/浏览/)) {
     taskLog('检测到"浏览"与"即可获得"同行，执行浏览任务')
-    BrowserExecutor()
+    // 浏览任务超过3轮仍未完成，退出任务循环，继续后续收能量
+    if (!BrowserExecutor()) {
+      return false
+    }
     // checkAndClickIfTaskEnd 为真（已点击"任务已完成"）后等待2s继续循环
     if (checkAndClickIfTaskEnd()) {
       sleep(2000)
@@ -378,7 +409,10 @@ function findAndExecuteTasks () {
   // 2.2 检测到"点击"与"即可获得"同行 → ClickExecutor
   if (isTaskSameLine(/^点击$/)) {
     taskLog('检测到"点击"与"即可获得"同行，执行点击任务')
-    ClickExecutor()
+    // 点击任务超过3轮仍未完成，退出任务循环，继续后续收能量
+    if (!ClickExecutor()) {
+      return false
+    }
     // checkAndClickIfTaskEnd 为真（已点击"任务已完成"）后等待4s继续循环
     if (checkAndClickIfTaskEnd()) {
       sleep(4000)

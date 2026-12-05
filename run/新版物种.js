@@ -538,46 +538,9 @@ function collectFirstCard () {
   return false
 }
 
-// 集齐卡片后合成勋章：先点首页"数字/数字"进入合成界面，再点 0.1 屏宽/截止日期 y 触发合成
+// 集齐卡片后合成勋章：已进入合成界面，取截止日期 y 触发合成
 function synthesizeMedal () {
-  // 1. 进入合成勋章界面：定位首页"抽好友卡片"锚点，点击其右侧及下方的"数字/数字"（已集齐时两数相等）
-  let result = widgetInspector.detectAllNodesVisible()
-  let anchor = null
-  let homeDateY = null
-  for (let n of result.nodes) {
-    if (!n.text || !n.bounds) continue
-    if (!anchor && /^抽好友卡片$/.test(n.text)) anchor = n
-    if (homeDateY === null && /抽卡截止日期.*/.test(n.text)) homeDateY = n.bounds.centerY()
-  }
-
-  if (!anchor) {
-    LogFloaty.pushErrorLog('未找到"抽好友卡片"锚点，无法进入合成勋章界面')
-    return false
-  }
-
-  let progressNode = null
-  for (let n of result.nodes) {
-    if (!n.text || !n.bounds) continue
-    if (n === anchor) continue
-    if (n.bounds.centerX() <= anchor.bounds.centerX()) continue
-    if (n.bounds.centerY() <= anchor.bounds.centerY()) continue
-    let m = n.text.match(/^(\d+)\/(\d+)$/)
-    if (m && parseInt(m[1], 10) === parseInt(m[2], 10)) {
-      progressNode = n
-      break
-    }
-  }
-
-  if (!progressNode) {
-    LogFloaty.pushErrorLog('未找到已集齐的"数字/数字"，无法进入合成勋章界面')
-    return false
-  }
-
-  taskLog('点击首页"' + progressNode.text + '"进入合成勋章界面: (' + progressNode.bounds.centerX() + ', ' + progressNode.bounds.centerY() + ')')
-  automator.click(progressNode.bounds.centerX(), progressNode.bounds.centerY())
-  sleep(4000)
-
-  // 2. 已进入合成界面：点击 0.1 屏幕宽度，y 取"抽卡截止日期.*"的 y
+  // 已进入合成界面：点击 0.1 屏幕宽度，y 取"抽卡截止日期.*"的 y
   let dateY = null
   let pageResult = widgetInspector.detectAllNodesVisible()
   for (let n of pageResult.nodes) {
@@ -586,7 +549,6 @@ function synthesizeMedal () {
       break
     }
   }
-  if (dateY === null) dateY = homeDateY
   if (dateY === null) {
     LogFloaty.pushErrorLog('未找到"抽卡截止日期.*"的 y，无法继续合成')
     return false
@@ -598,7 +560,7 @@ function synthesizeMedal () {
   automator.click(x, y)
   sleep(4000)
 
-  // 3. 后续流程：等待"点击合成勋章"出现，超时4s，等待后sleep 4s
+  // 后续流程：等待"点击合成勋章"出现，超时4s，等待后sleep 4s
   widgetUtils.widgetWaiting('^点击合成勋章$', '点击合成勋章', 4000)
   sleep(4000)
 
@@ -631,7 +593,7 @@ function checkCardCollected () {
   let result = widgetInspector.detectAllNodesVisible()
 
   for (let n of result.nodes) {
-    if (!n.text || !/收集进度/.test(n.text)) continue
+    if (!n.text || !n.bounds || !/收集进度/.test(n.text)) continue
     let m = n.text.match(/(\d+)\s*[\/／]\s*(\d+)/)
     if (!m) continue
     let a = parseInt(m[1], 10)
@@ -639,7 +601,11 @@ function checkCardCollected () {
     taskLog('收集进度"' + n.text + '": ' + a + '/' + b)
     if (a === b) {
       taskLog('已集齐卡片（' + a + '/' + b + '），任务完成')
-      // 集齐后合成勋章
+      // 点击"收集进度"文本进入合成界面，等待1s
+      taskLog('点击"收集进度"文本进入合成界面: "' + n.text + '" (' + n.bounds.centerX() + ', ' + n.bounds.centerY() + ')')
+      automator.click(n.bounds.centerX(), n.bounds.centerY())
+      sleep(1000)
+      // 合成勋章
       synthesizeMedal()
       return true
     }

@@ -59,11 +59,16 @@ function Ant_forest () {
   const startApp = function (reopen) {
     let screenOrientation = context.getResources().getConfiguration().orientation
     debugInfo(['当前屏幕朝向：{}', screenOrientation])
-    if (screenOrientation == 0) {
-      warnInfo(['当前屏幕为横向，为避免出现问题，回到桌面再执行'])
-      home()
-    }
-    _commonFunctions.backHomeIfInVideoPackage()
+    // 原逻辑：仅横屏时回桌面（已改为打开前强制 home()）
+    // if (screenOrientation == 0) {
+    //   warnInfo(['当前屏幕为横向，为避免出现问题，回到桌面再执行'])
+    //   home()
+    // }
+    // 原逻辑：仅视频 App 前台时回桌面（已改为打开前强制 home()）
+    // _commonFunctions.backHomeIfInVideoPackage()
+    // 打开前强制回桌面并等待 1 秒
+    home()
+    sleep(1000)
     if (_config.start_alipay_by_url) {
       debugInfo(['使用app.openUrl方式打开森林，如果无法打开请去配置中关闭'])
       app.openUrl('https://render.alipay.com/p/s/i/?scheme=' + encodeURIComponent('alipays://platformapi/startapp?appId=60000002'))

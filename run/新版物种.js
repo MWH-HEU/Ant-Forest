@@ -642,19 +642,8 @@ function doScratchCards () {
       sleep(1000)
     }
   } else {
-    // 没有"(数字)"：点击固定点，x 取"抽好友卡片"centerX（找不到则取 0.9 屏幕宽度），y 取 0.9 屏幕高度
-    let anchorX = null
-    for (let n of nodes) {
-      if (n.text && /^抽好友卡片$/.test(n.text) && n.bounds) {
-        anchorX = n.bounds.centerX()
-        break
-      }
-    }
-    let x = anchorX !== null ? anchorX : Math.round(config.device_width * 0.9)
-    let y = Math.round(config.device_height * 0.9)
-    taskLog('未检测到"(数字)"，点击固定点: (' + x + ', ' + y + ')')
-    automator.click(x, y)
-    sleep(1000)
+    taskLog('未检测到"(数字)"，无需刮卡')
+    return true
   }
 
   // 存在"刮卡领奖"说明可以刮卡领奖

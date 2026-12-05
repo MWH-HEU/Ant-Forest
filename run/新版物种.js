@@ -671,9 +671,9 @@ function checkCardCollected () {
   return false
 }
 
-// 刮卡得能量：抽卡流程后重新进入首页，循环刮卡
+// 刮卡：抽卡流程后重新进入首页，点击"(数字)"入口（无则点固定点），再执行刮卡领奖
 function doScratchCards () {
-  taskLog('=== 检查并刮卡得能量 ===')
+  taskLog('=== 检查并刮卡 ===')
 
   // 重新打开神奇物种，回到首页
   if (!openMagicSpecies()) {
@@ -681,16 +681,43 @@ function doScratchCards () {
     return false
   }
 
-  // 「刮卡得能量」仅首页存在，没有则无需刮卡
-  if (!hasTextVisible(/^刮卡得能量.*$/)) {
-    taskLog('首页无"刮卡得能量"，无需刮卡')
+  // 收集所有"(数字)"节点（如"(2)"、"（3）"）
+  let nodes = widgetInspector.detectAllNodesVisible().nodes
+  let targets = []
+  for (let n of nodes) {
+    if (n.text && /[（(]\d+[)）]/.test(n.text) && n.bounds) {
+      targets.push({ text: n.text, x: n.bounds.centerX(), y: n.bounds.centerY() })
+    }
+  }
+
+  if (targets.length > 0) {
+    taskLog('检测到' + targets.length + '个"(数字)"，逐个点击')
+    for (let i = 0; i < targets.length; i++) {
+      taskLog('点击"' + targets[i].text + '": (' + targets[i].x + ', ' + targets[i].y + ')')
+      automator.click(targets[i].x, targets[i].y)
+      sleep(1000)
+    }
+  } else {
+    // 没有"(数字)"：点击固定点，x 取"抽好友卡片"centerX（找不到则取 0.9 屏幕宽度），y 取 0.9 屏幕高度
+    let anchorX = null
+    for (let n of nodes) {
+      if (n.text && /^抽好友卡片$/.test(n.text) && n.bounds) {
+        anchorX = n.bounds.centerX()
+        break
+      }
+    }
+    let x = anchorX !== null ? anchorX : Math.round(config.device_width * 0.9)
+    let y = Math.round(config.device_height * 0.9)
+    taskLog('未检测到"(数字)"，点击固定点: (' + x + ', ' + y + ')')
+    automator.click(x, y)
+    sleep(1000)
+  }
+
+  // 存在"刮卡领奖"说明可以刮卡领奖
+  if (!hasTextVisible(/^刮卡领奖$/)) {
+    taskLog('未检测到"刮卡领奖"，无需刮卡')
     return true
   }
-  if (!findAndClickByTextVisible(/^刮卡得能量.*$/)) {
-    taskLog('点击"刮卡得能量"失败')
-    return false
-  }
-  sleep(4000)
 
   let maxRounds = 30 // 防御死循环
   while (maxRounds-- > 0) {

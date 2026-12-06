@@ -429,6 +429,15 @@ function clickExchangeCardByMaxNumber (onlyBelowTop) {
   for (let n of result.nodes) {
     if (!n.text || !n.bounds) continue
     if (n.bounds.centerY() <= minY) continue
+    let cx = n.bounds.centerX()
+    let cy = n.bounds.centerY()
+    // 过滤中心点已超出屏幕的节点（半露出卡片点击会报“点击区域超出屏幕外”）
+    if (cx <= 0 || cy <= 0 || cx >= config.device_width || cy >= config.device_height) {
+      if (n.text.match(/^\d+$/)) {
+        taskLog('跳过超出屏幕的节点"' + n.text + '": (' + cx + ', ' + cy + ')')
+      }
+      continue
+    }
     let m = n.text.match(/^\d+$/)
     if (m) {
       let num = parseInt(m[0], 10)
@@ -528,12 +537,17 @@ function isTodayCountZero () {
   return false
 }
 
-// 每天第一次进入神奇物种会自动抽取一张卡片，需手动点击"收下"；等待5s后点击（控件失败则OCR兜底），返回 false 不退出（可能不是第一次进入，无"收下"可点）
+// 每天第一次进入神奇物种会自动抽取一张卡片，需手动点击"收下"，再点"继续抽卡"；等待5s后点击（控件失败则OCR兜底），返回 false 不退出（可能不是第一次进入，无"收下"可点）
 function collectFirstCard () {
   sleep(5000)
   if (!findAndClickByTextVisible(/^收下$/)) {
     // 控件未识别到时 OCR 兜底
     clickOcrText(/^收下$/, 2000)
+  }
+  sleep(2000)
+  if (!findAndClickByTextVisible(/^继续抽卡$/)) {
+    // 控件未识别到时 OCR 兜底
+    clickOcrText(/^继续抽卡$/, 2000)
   }
   return false
 }
@@ -771,13 +785,13 @@ function getTaskSecondsInSameRow (allNodes, centerY) {
   return 0
 }
 
-// 任务页下滑（沿用 enterVitalityShopByScrollUp 的手势，距离20%~30%，起点取屏幕中段）
+// 任务页下滑（初版参数：起点40%~60%，距离20%~30%；使用 gestureDown）
 function scrollDownForTask () {
   let h = config.device_height
   let dist = (0.20 + Math.random() * 0.10) * h
   let startY = Math.round(h * (0.40 + Math.random() * 0.20))
   let endY = Math.round(startY + dist)
-  automator.gestureUp(startY, endY, 100 + Math.round(Math.random() * 300))
+  automator.gestureDown(startY, endY, 100 + Math.round(Math.random() * 300))
   sleep(2000)
 }
 

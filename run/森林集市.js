@@ -4,8 +4,8 @@
  * 本脚本只负责森林集市核心任务。
  *
  * 流程：
- *   1. 打开森林集市（enterMarket，沿用旧脚本 intent 方式），第一次进入时重新进入一次以刷新页面，
- *      再判断是否在页面，不在则 exitScript 退出。
+ *   1. 打开森林集市（enterMarket，沿用旧脚本 intent 方式），共进入3次（首次之后重进2次以刷新页面），
+ *      每次判断是否在页面，不在则 exitScript 退出。
  *   2. 始终为真的 while 循环，调用 findAndExecuteTasks 判断任务：
  *      2.1 检测到"浏览"与"即可获得"同行 → BrowserExecutor，checkAndClickIfTaskEnd 为真后等待2s继续循环，超过3轮未完成则结束任务循环
  *      2.2 检测到"点击"与"即可获得"同行 → ClickExecutor，判断任务完成后等待4s继续循环，超过3轮未完成则结束任务循环
@@ -176,7 +176,7 @@ function enterMarketAndCheck () {
 function isOnMarketPage () {
   let texts = ['绿色商品', '绿色快消', '绿色食品', '下单得能量']
   for (let i = 0; i < texts.length; i++) {
-    let result = widgetUtils.widgetWaiting(texts[i], '森林集市页面', 10000)
+    let result = widgetUtils.widgetWaiting(texts[i], '森林集市页面', 5000)
     if (!result) {
       taskLog('未检测到"' + texts[i] + '"，不在森林集市页面')
       return false
@@ -498,16 +498,14 @@ function main () {
 
   taskLog('====== 开始森林集市流程 ======')
 
-  // 步骤1：进入森林集市（第一次进入需重新进入一次以刷新页面）
-  taskLog('准备打开森林集市')
-  if (!enterMarket()) {
-    errorInfo('打开森林集市界面失败，退出脚本')
-    exitScript()
+  // 步骤1：进入森林集市（共进入3次，首次之后重进2次以刷新页面）
+  for (let i = 1; i <= 3; i++) {
+    if (i > 1) {
+      sleep(5000)
+    }
+    taskLog('第' + i + '/3次进入森林集市')
+    enterMarketAndCheck()
   }
-  // 第一次进入，重新进入一次森林集市（先等待5s）
-  taskLog('第一次进入，重新进入森林集市')
-  sleep(5000)
-  enterMarketAndCheck()
 
   // 步骤2：始终为真的 while 循环执行任务
   taskLog('开始执行森林集市任务')

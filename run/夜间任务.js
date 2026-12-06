@@ -63,7 +63,7 @@ const NIGHT_TASK_LIST = [
   { name: '赚能量', count: 1, timeoutMinutes: 5 },
   { name: '神奇鱼塘', count: 1, timeoutMinutes: 5 },
   { name: '森林集市', count: 1, timeoutMinutes: 5 },
-  { name: '森林寻宝', count: 1, timeoutMinutes: 15 },
+  { name: '森林寻宝', count: 1, timeoutMinutes: 20 },
   { name: '新版巡护', count: 1, timeoutMinutes: 20 },
   { name: '神奇海洋', count: 1, timeoutMinutes: 40 },
   { name: 'AI摸鱼', count: 2, timeoutMinutes: 40 },

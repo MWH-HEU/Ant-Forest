@@ -418,14 +418,14 @@ function clickExchangeCardByPosition () {
   return true
 }
 
-// 全屏识别纯数字控件，点击最大的数字（必须大于1）；onlyBelowTop 为 true 时要求数字中心 Y 大于 0.2 屏幕高度
+// 全屏识别纯数字控件，点击最大的数字（必须大于1）；onlyBelowTop 为 true 时要求数字中心 Y 大于 0.3 屏幕高度
 function clickExchangeCardByMaxNumber (onlyBelowTop) {
   let result = widgetInspector.detectAllNodesVisible()
 
   // 找所有纯数字控件，记录数字最大的
   let maxNum = -1
   let maxNode = null
-  let minY = onlyBelowTop ? config.device_height * 0.2 : 0
+  let minY = onlyBelowTop ? config.device_height * 0.3 : 0
   for (let n of result.nodes) {
     if (!n.text || !n.bounds) continue
     if (n.bounds.centerY() <= minY) continue
@@ -809,7 +809,7 @@ function doGiftCardTask () {
   }
   taskLog('已进入我的图鉴页面')
 
-  // 选择卡片：优先点击大于1且在 0.2 屏幕高度以下的最大数字，最多下滑10次
+  // 选择卡片：优先点击大于1且在 0.3 屏幕高度以下的最大数字，最多下滑10次
   let clicked = false
   for (let i = 0; i < 10; i++) {
     if (clickExchangeCardByMaxNumber(true)) {

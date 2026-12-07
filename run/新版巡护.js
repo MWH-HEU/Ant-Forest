@@ -693,13 +693,13 @@ function closeTaskPage () {
   return false
 }
 
-// 处理巡护弹窗：do...while 循环检测"跳过|追寻踪迹|暂不设置"（完全匹配）或"继续巡护"（前缀匹配），检测到就点击（等8s），没有就 return
+// 处理巡护弹窗：do...while 循环检测"跳过|追寻踪迹|暂不设置|立即使用|立即设置"（完全匹配）或"继续巡护"（前缀匹配），检测到就点击（等8s），没有就 return
 function handleCollectPopup () {
   taskLog('检查是否有弹窗')
   sleep(1000)
 
   do {
-    let btn = widgetUtils.widgetGetOne(/(^(跳过|追寻踪迹|暂不设置)$|继续巡护.*)/, 10000)
+    let btn = widgetUtils.widgetGetOne(/(^(跳过|追寻踪迹|暂不设置|立即使用|立即设置)$|继续巡护.*)/, 10000)
     if (!btn) {
       taskLog('未检测到弹窗，返回')
       return

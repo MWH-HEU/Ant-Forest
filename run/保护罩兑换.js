@@ -445,21 +445,25 @@ function findVisibleUseButtonIn (node) {
   return null
 }
 
-// 统计子树中匹配 namePattern 的 TextView 数量（用于判断是否已经越过单张卡片）
-function countNameNodesIn (node, namePattern) {
+// 统计子树中可点击的"使用"按钮数量（用于判断是否已经越过单张卡片：一张卡只有一个）
+function countUseButtonsIn (node) {
   if (!node) return 0
   let count = 0
-  let className = ''
-  try { className = node.className() || '' } catch (e) {}
   let text = ''
   try { text = node.text() || '' } catch (e) {}
-  if (className === 'android.widget.TextView' && text && namePattern.test(text)) count++
+  let className = ''
+  try { className = node.className() || '' } catch (e) {}
+  let clickable = false
+  try { clickable = node.clickable() } catch (e) {}
+  if (text === '使用' && (className === 'android.widget.Button' || clickable)) {
+    count++
+  }
   let childCount = 0
   try { childCount = node.childCount() } catch (e) {}
   for (let i = 0; i < childCount; i++) {
     let child = null
     try { child = node.child(i) } catch (e) {}
-    if (child) count += countNameNodesIn(child, namePattern)
+    if (child) count += countUseButtonsIn(child)
   }
   return count
 }
@@ -471,7 +475,8 @@ function findCardContainer (nameNode, namePattern) {
   try { cur = nameNode.parent() } catch (e) { cur = null }
   for (let level = 1; level <= 2; level++) {
     if (!cur) return null
-    if (countNameNodesIn(cur, namePattern) > 1) return null
+    // 一张卡只有一个"使用"按钮：>1 说明已经到了列表层
+    if (countUseButtonsIn(cur) > 1) return null
     let hasExpire = !!findTextNodeIn(cur, /\d+天后过期/)
     let useButton = findVisibleUseButtonIn(cur)
     if (hasExpire && useButton) return cur

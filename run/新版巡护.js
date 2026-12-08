@@ -259,7 +259,7 @@ function isOnTaskPage () {
     taskLog('未检测到任务界面按钮文本')
     return false
   }
-  taskLog('检测到"' + anyText + '"之一，确认在任务界面')
+  taskLog('检测到后续文本，确认在任务界面')
   sleep(4000) // 等待界面加载完成
   return true
 }
@@ -791,7 +791,7 @@ function executePatrolTasks () {
     let stopTexts = ['已兑换', '继续看', '已完成', '已领取']
     let hasEnd = result.nodes.some(n => n.text && stopTexts.some(t => n.text.indexOf(t) >= 0))
     if (hasEnd) {
-      taskLog('已滑到底部（找到已兑换/继续看/已完成/已领取），退出探索任务循环')
+      taskLog('已滑到底部，退出探索任务循环')
       break
     }
 

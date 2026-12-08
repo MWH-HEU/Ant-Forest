@@ -161,6 +161,10 @@ function openPatrol () {
   home()
   sleep(1000)
 
+  // 先杀掉支付宝进程，强制冷启动进入新版巡护（避免停留在任务页等子页面）
+  killApps()
+  sleep(2000)
+
   app.startActivity({
     action: 'VIEW',
     data: 'alipays://platformapi/startapp?appId=68687842',
@@ -223,9 +227,9 @@ function isOnProtectedArea () {
 }
 
 // 判断是否在新版巡护界面（全部文本都检测到才算成功）
-// 匹配文本："累计步数" "累计能量" "更多步数" "排行榜"
+// 匹配文本："排行榜" "切换地图" "更多步数"
 function isOnNewPatrolPage () {
-  let texts = ['累计步数', '累计能量', '更多步数', '排行榜']
+  let texts = ['排行榜', '切换地图', '更多步数']
   for (let i = 0; i < texts.length; i++) {
     let result = widgetUtils.widgetWaiting(texts[i], texts[i], 10000)
     if (!result) {
@@ -239,19 +243,23 @@ function isOnNewPatrolPage () {
   return true
 }
 
-// 判断是否在任务界面（全部文本都检测到才算成功）
-// 匹配文本：".*\d次巡护机会"（\d表示纯数字，不需要完全匹配） "更多巡护步数"
+// 判断是否在任务界面：必须检测到"巡护机会"（.*巡护机会），后续文本任一命中即可
+// 后续文本：步数不足|去兑换|已兑换|逛一逛|去看看|继续看|已完成|已领取
 function isOnTaskPage () {
-  let texts = ['.*\\d次巡护机会', '更多巡护步数']
-  for (let i = 0; i < texts.length; i++) {
-    let result = widgetUtils.widgetWaiting(texts[i], texts[i], 10000)
-    if (!result) {
-      taskLog('未检测到"' + texts[i] + '"，不在任务界面')
-      return false
-    }
-    taskLog('检测到"' + texts[i] + '"')
+  // 必须有"巡护机会"
+  if (!widgetUtils.widgetWaiting('.*巡护机会', '.*巡护机会', 10000)) {
+    taskLog('未检测到"巡护机会"，不在任务界面')
+    return false
   }
-  taskLog('全部文本检测到，确认在任务界面')
+  taskLog('检测到"巡护机会"')
+
+  // 后续文本任一命中即可
+  let anyText = '步数不足|去兑换|已兑换|逛一逛|去看看|继续看|已完成|已领取'
+  if (!widgetUtils.widgetWaiting(anyText, anyText, 10000)) {
+    taskLog('未检测到任务界面按钮文本')
+    return false
+  }
+  taskLog('检测到"' + anyText + '"之一，确认在任务界面')
   sleep(4000) // 等待界面加载完成
   return true
 }
@@ -283,9 +291,9 @@ function enterTaskPage () {
 // ============ 巡护地遍历 ============
 
 // 判断是否在当前巡护地页面（全部文本都检测到才算成功）
-// 匹配文本："切换保护地" "巡护地图" "巡护进度"
+// 匹配文本："切换保护地" "巡护进度" "已解锁动物.*"
 function isOnCurrentMapPage () {
-  let texts = ['切换保护地', '巡护地图', '巡护进度']
+  let texts = ['切换保护地', '巡护进度', '已解锁动物.*']
   for (let i = 0; i < texts.length; i++) {
     let result = widgetUtils.widgetWaiting(texts[i], texts[i], 5000)
     if (!result) {
@@ -300,9 +308,9 @@ function isOnCurrentMapPage () {
 }
 
 // 判断是否在巡护地选取页面（全部文本都检测到才算成功）
-// 匹配文本："回到当前地图" "保护地列表"
+// 匹配文本："回到当前地图" ".*已开启"
 function isOnAreaSelectPage () {
-  let texts = ['回到当前地图', '保护地列表']
+  let texts = ['回到当前地图', '.*已开启']
   for (let i = 0; i < texts.length; i++) {
     let result = widgetUtils.widgetWaiting(texts[i], texts[i], 5000)
     if (!result) {
@@ -496,7 +504,7 @@ function findBrowseSecondsInSameRow (allNodes, centerY) {
   return -1
 }
 
-// 查找同行内是否命中长等待关键词，命中返回25000，否则返回2000
+// 查找同行内是否命中长等待关键词，命中返回25000，否则返回5000
 function getWaitTimeForSameRow (allNodes, centerY) {
   for (let node of allNodes) {
     let text = node.text
@@ -511,7 +519,7 @@ function getWaitTimeForSameRow (allNodes, centerY) {
       }
     }
   }
-  return 2000
+  return 5000
 }
 
 // 处理弹窗：检测"打开"系统弹窗
@@ -562,7 +570,7 @@ function waitForTaskComplete () {
     sleep(4000)
   }
 
-  // 2. 返回逻辑：先检测后back，循环直到回到任务界面
+  // 2. 返回逻辑：先检测后 back，最多 3 次，仍不在则重新进入
   let maxBacks = 3
   for (let i = 0; i < maxBacks; i++) {
     if (isOnTaskPage()) {
@@ -645,7 +653,7 @@ function findAndExecuteExploreTask () {
         }
       }
     } else {
-      // 普通任务：同行匹配到 \d+s 则浏览 \d+2s，否则等待25s（当前统一覆盖）
+      // 普通任务：同行匹配到 \d+s 则浏览 \d+2s，否则按同行关键词等待（长等待25s，默认5s）
       let browseSeconds = findBrowseSecondsInSameRow(allNodes, centerY)
       if (browseSeconds > 0) {
         let waitTime = (browseSeconds + 2) * 1000
@@ -653,8 +661,6 @@ function findAndExecuteExploreTask () {
         sleep(waitTime)
       } else {
         let waitTime = getWaitTimeForSameRow(allNodes, centerY)
-        // 暂时将普通任务等待时间统一设置为25s
-        waitTime = 25000
         taskLog('普通任务，等待' + (waitTime / 1000) + 's')
         sleep(waitTime)
       }
@@ -726,7 +732,7 @@ function doPatrol () {
     // 等待6s
     sleep(6000)
 
-    // 处理弹窗（跳过 | 追寻踪迹 | 暂不设置 | 继续巡护）
+    // 处理弹窗（跳过 | 追寻踪迹 | 暂不设置 | 立即使用 | 立即设置 | 继续巡护）
     handleCollectPopup()
 
     // 判断是否在任务界面，在则先关闭任务页再跳出循环
@@ -784,11 +790,12 @@ function executePatrolTasks () {
       continue
     }
 
-    // 没有可执行任务：检查是否滑到底部（找到停止文本"继续看"或"已领取"）
+    // 没有可执行任务：检查是否滑到底部（停止文本：已兑换/继续看/已完成/已领取，任一命中即可）
     let result = widgetInspector.detectAllNodesVisible()
-    let hasEnd = result.nodes.some(n => n.text && (n.text.indexOf('继续看') >= 0 || n.text.indexOf('已领取') >= 0))
+    let stopTexts = ['已兑换', '继续看', '已完成', '已领取']
+    let hasEnd = result.nodes.some(n => n.text && stopTexts.some(t => n.text.indexOf(t) >= 0))
     if (hasEnd) {
-      taskLog('已滑到底部（找到"继续看"或"已领取"），退出探索任务循环')
+      taskLog('已滑到底部（找到已兑换/继续看/已完成/已领取），退出探索任务循环')
       break
     }
 

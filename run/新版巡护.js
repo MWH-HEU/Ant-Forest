@@ -347,14 +347,12 @@ function getAllPatrolAreas () {
   // 收集可点击 Button 中文本匹配 .*已开启 的巡护地
   let areas = []
   try {
-    let buttons = className('android.widget.Button').clickable().find()
-    for (let i = 0; i < buttons.size(); i++) {
-      let btn = buttons.get(i)
-      let text = btn.text()
-      if (text && /.*已开启/.test(text)) {
-        if (areas.indexOf(text) < 0) {
-          areas.push(text)
-          taskLog('发现巡护地: ' + text)
+    let result = widgetInspector.detectAllNodesVisible()
+    for (let node of result.nodes) {
+      if (node.className === 'android.widget.Button' && node.clickable && node.text) {
+        if (/.*已开启/.test(node.text) && areas.indexOf(node.text) < 0) {
+          areas.push(node.text)
+          taskLog('发现巡护地: ' + node.text)
         }
       }
     }
@@ -380,13 +378,11 @@ function getAllPatrolAreas () {
 // 点击指定文本的巡护地按钮
 function clickAreaButton (areaText) {
   try {
-    let buttons = className('android.widget.Button').clickable().find()
-    for (let i = 0; i < buttons.size(); i++) {
-      let btn = buttons.get(i)
-      let text = btn.text()
-      if (text && text === areaText) {
-        taskLog('点击巡护地: ' + text)
-        automator.clickCenter(btn)
+    let result = widgetInspector.detectAllNodesVisible()
+    for (let node of result.nodes) {
+      if (node.className === 'android.widget.Button' && node.clickable && node.text === areaText) {
+        taskLog('点击巡护地: ' + node.text)
+        automator.click(node.bounds.centerX(), node.bounds.centerY())
         sleep(4000)
         return true
       }

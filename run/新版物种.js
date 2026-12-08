@@ -164,19 +164,20 @@ function openMagicSpecies () {
   return true
 }
 
-// 判断是否在神奇物种的函数（参考 isOnBackpackPage，任一文本匹配即视为成功："领抽卡机会 抽好友卡片 抽卡截止日期"）
+// 判断是否在神奇物种的函数（需全部匹配："领抽卡机会 抽好友卡片 抽卡截止日期"）
 function isOnMagicSpeciesPage () {
   let texts = ['领抽卡机会', '抽好友卡片', '抽卡截止日期.*']
   for (let i = 0; i < texts.length; i++) {
     let result = widgetUtils.widgetWaiting('^' + texts[i] + '$', texts[i], 4000)
-    if (result) {
-      taskLog('检测到"' + texts[i] + '"，确认在神奇物种界面')
-      sleep(4000) // 等待界面加载完成
-      return true
+    if (!result) {
+      taskLog('未检测到"' + texts[i] + '"，不在神奇物种界面')
+      return false
     }
+    taskLog('检测到"' + texts[i] + '"')
   }
-  taskLog('未检测到"领抽卡机会 抽好友卡片 抽卡截止日期"任一文本，不在神奇物种界面')
-  return false
+  sleep(4000) // 等待界面加载完成
+  taskLog('已确认在神奇物种界面')
+  return true
 }
 
 // 判断是否在好友的卡页面（任一文本匹配即视为成功："好友的卡" "点击抽卡" "今日次数"）

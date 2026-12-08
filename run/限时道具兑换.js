@@ -504,7 +504,8 @@ function findVisibleUseButtonIn (node) {
   try { bounds = node.bounds() } catch (e) {}
   if (text === '使用' && clickable && bounds &&
       bounds.centerX() >= 0 && bounds.centerX() <= config.device_width &&
-      bounds.centerY() >= 0 && bounds.centerY() <= config.device_height) {
+      bounds.centerY() >= 0 && bounds.centerY() <= config.device_height &&
+      bounds.bottom >= 0 && bounds.bottom < config.device_height * 0.95) {
     return node
   }
   let count = 0

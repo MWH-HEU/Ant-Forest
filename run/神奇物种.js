@@ -152,19 +152,20 @@ function openMagicSpecies () {
   return true
 }
 
-// 判断是否在神奇物种的函数（参考 isOnBackpackPage，任一文本匹配即视为成功："奖励 当前图鉴"）
+// 判断是否在神奇物种的函数（参考 isOnBackpackPage，需全部文本都匹配才算成功："奖励 当前图鉴 抽好友卡片"）
 function isOnMagicSpeciesPage () {
-  let texts = ['奖励', '当前图鉴']
+  let texts = ['奖励', '当前图鉴', '抽好友卡片']
   for (let i = 0; i < texts.length; i++) {
-    let result = widgetUtils.widgetWaiting('^' + texts[i] + '$', texts[i], 10000)
-    if (result) {
-      taskLog('检测到"' + texts[i] + '"，确认在神奇物种界面')
-      sleep(4000) // 等待界面加载完成
-      return true
+    let result = widgetUtils.widgetWaiting('^' + texts[i] + '$', texts[i], 4000)
+    if (!result) {
+      taskLog('未检测到"' + texts[i] + '"，不在神奇物种界面')
+      return false
     }
+    taskLog('检测到"' + texts[i] + '"')
   }
-  taskLog('未检测到"奖励 当前图鉴"任一文本，不在神奇物种界面')
-  return false
+  taskLog('全部文本均匹配，确认在神奇物种界面')
+  sleep(4000) // 等待界面加载完成
+  return true
 }
 
 // 判断是否在好友的卡页面（任一文本匹配即视为成功："好友的卡" "点击抽卡"）

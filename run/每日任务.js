@@ -6,6 +6,8 @@
  * 3. 领奖励与去抽奖采用 findAndClickByTextVisible 点击，不限制次数，去抽奖有额外抽奖操作
  * 4. 探索任务：widgetInspector.detectAllNodesVisible 匹配所有控件
  *    完全匹配探索任务按钮（EXPLORE_BUTTONS，含特殊任务按钮），且按钮右边缘x需大于屏幕宽度90%才点击
+ *    任务标题已无法从控件树读取，SKIP_KEYWORDS/SPECIAL_TASKS/LONG_WAIT_KEYWORDS 改用 OCR 文本节点（getOcrTextNodes）同行匹配
+ *    SPECIAL_TASKS 的 keywords 为数组，任一词命中即视为该任务
  *    检查排除项（SKIP_KEYWORDS）同行则跳过
  *    判断是否为特殊任务（SPECIAL_TASKS），走对应分支；否则走普通任务分支
  *    特殊任务按 waitTime 等待，普通任务按同行关键词等待（默认2s，长等待15s）
@@ -45,7 +47,8 @@ function killApps () {
       { pkg: 'com.baidu.searchbox.lite', name: '百度极速版' },
       { pkg: 'com.jifen.qukan', name: '趣头条' },
       { pkg: 'com.shuqi.controller', name: '书旗小说' },
-      { pkg: 'com.antgroup.leopard.android', name: '灵光' }
+      { pkg: 'com.antgroup.leopard.android', name: '灵光' },
+      { pkg: 'com.greenpoint.Android.mc10086.activity', name: '中国移动' }
     ], function(name, success) {
       taskLog(name + ' → ' + (success ? '✓ 已杀掉' : '✗ 失败'))
     })
@@ -373,23 +376,45 @@ function handlePopupDialog () {
 }
 
 const SPECIAL_TASKS = [
-  { keyword: '逛一逛点淘得红包', waitTime: 15000, action: 'clickTarget', clickTarget: '打开APP' },
-  { keyword: '每日浇水领真绿植', waitTime: 0, action: 'specialScroll', scrollTimes: 16 },
-  { keyword: '每日浇水免费拿绿植', waitTime: 0, action: 'specialScroll', scrollTimes: 16 },
-  { keyword: '逛惊喜市集领红包', waitTime: 15000, action: 'scroll', scrollTimes: 10 },
-  { keyword: '逛一逛芝麻树兑绿植', waitTime: 15000, action: 'scroll', scrollTimes: 10 },
-  { keyword: '给随机好友一键浇水', waitTime: 0, action: 'clickTarget', clickTarget: '送给TA' },
-  { keyword: '浇水得十周年惊喜好礼', waitTime: 0, action: 'clickTarget', clickTarget: '开始浇水' },
-  { keyword: '去书旗看书追剧', waitTime: 15000, action: 'clickTarget', clickTarget: '书旗|APP' }
+  { keywords: ['点淘', '得红包', '逛一逛点淘得红包'], waitTime: 15000, action: 'clickTarget', clickTarget: '打开APP' },
+  { keywords: ['免费', '拿绿植', '每日浇水', '每日浇水免费拿绿植'], waitTime: 0, action: 'specialScroll', scrollTimes: 16 },
+  { keywords: ['市集', '惊喜市集', '逛惊喜市集领红包'], waitTime: 15000, action: 'scroll', scrollTimes: 10 },
+  { keywords: ['芝麻树', '兑绿植', '逛一逛芝麻树兑绿植'], waitTime: 15000, action: 'scroll', scrollTimes: 10 },
+  { keywords: ['随机', '一键', '随机好友', '一键浇水', '给随机好友一键浇水'], waitTime: 0, action: 'clickTarget', clickTarget: '送给TA' },
+  { keywords: ['好礼', '十周年', '惊喜好礼', '浇水得十周年惊喜好礼'], waitTime: 0, action: 'clickTarget', clickTarget: '开始浇水' },
+  { keywords: ['书旗', '看书', '追剧', '去书旗看书追剧'], waitTime: 15000, action: 'clickTarget', clickTarget: '书旗|APP' }
 ]
 
-const SKIP_KEYWORDS = ['玩一场能量雨', '添加1份看病保障', '去蚂蚁阿福健康问答', '添加小荷包能量插件', '添加600万医疗保障', '去逛中国移动', '到店支付']
+const SKIP_KEYWORDS = [
+  '玩一场', '能量雨', '看病', '保障', '阿福', '荷包', '插件', '移动', '医疗', '到店', '健康问答',
+  '玩一场能量雨', '添加1份看病保障', '去蚂蚁阿福健康问答', '添加小荷包能量插件',
+  '添加600万医疗保障', '去逛中国移动', '到店支付'
+]
 
 const EXPLORE_BUTTONS = ['逛一逛', '去看看', '去参与', '去领取', '去守护', '去完成', '去逛逛', '一键浇水', '去浇水', '去参加', '去支持']
 
-const LONG_WAIT_KEYWORDS = ['玩一玩', '获取更多森林资讯', '看15s直播得能量', '逛一逛飞猪']
+const LONG_WAIT_KEYWORDS = [
+  '获取更多', '资讯', '直播', '飞猪',
+  '玩一玩', '获取更多森林资讯', '看15s直播得能量', '逛一逛飞猪'
+]
 
 const PAGE_END_KEYWORDS = ['践行绿色行为', '换一换', '攻略页', '已完成']
+
+/**
+ * 任务标题已无法从控件树读取，改用 OCR 获取文本节点
+ * 返回结构与 widgetInspector.detectAllNodesVisible().nodes 兼容：[{text, bounds}]
+ */
+function getOcrTextNodes () {
+  if (!localOcrUtil.enabled) return []
+  commonFunction.requestScreenCaptureOrRestart()
+  sleep(800)
+  let screen = commonFunction.captureScreen()
+  if (!screen) return []
+  let matches = localOcrUtil.recognizeWithBounds(screen, null, null)
+  screen.recycle()
+  if (!matches || matches.length === 0) return []
+  return matches.map(function (m) { return { text: m.label, bounds: m.bounds } })
+}
 
 function findKeywordInSameRow (allNodes, centerY, keywords, matchMode) {
   matchMode = matchMode || 'indexOf'
@@ -404,6 +429,7 @@ function findKeywordInSameRow (allNodes, centerY, keywords, matchMode) {
         matched = (text.indexOf(kw) >= 0)
       }
       if (matched) {
+        if (!node.bounds) continue
         let y = node.bounds.centerY()
         if (Math.abs(y - centerY) < 200) {
           return kw
@@ -417,12 +443,12 @@ function findKeywordInSameRow (allNodes, centerY, keywords, matchMode) {
 function findSpecialTaskInSameRow (allNodes, centerY) {
   for (let node of allNodes) {
     let text = node.text
-    if (!text) continue
+    if (!text || !node.bounds) continue
+    if (Math.abs(node.bounds.centerY() - centerY) >= 200) continue
     for (let st of SPECIAL_TASKS) {
-      if (text.indexOf(st.keyword) >= 0) {
-        let y = node.bounds.centerY()
-        if (Math.abs(y - centerY) < 200) {
-          return st
+      for (let kw of st.keywords) {
+        if (text.indexOf(kw) >= 0) {
+          return { task: st, matchedKeyword: kw }
         }
       }
     }
@@ -436,6 +462,7 @@ function getWaitTimeForSameRow (allNodes, centerY) {
     if (!text) continue
     for (let kw of LONG_WAIT_KEYWORDS) {
       if (text.indexOf(kw) >= 0) {
+        if (!node.bounds) continue
         let y = node.bounds.centerY()
         if (Math.abs(y - centerY) < 200) {
           taskLog('附近有"' + text + '"任务，等待15秒')
@@ -448,7 +475,7 @@ function getWaitTimeForSameRow (allNodes, centerY) {
 }
 
 function executeSpecialTask (specialTask) {
-  taskLog('执行特殊任务: ' + specialTask.keyword)
+  taskLog('执行特殊任务: ' + specialTask.action + ' [' + specialTask.keywords.join('|') + ']')
   sleep(4000)
 
   if (specialTask.action === 'clickTarget' && specialTask.clickTarget) {
@@ -467,7 +494,7 @@ function executeSpecialTask (specialTask) {
       taskLog('未找到"' + specialTask.clickTarget + '"')
     }
   } else if (specialTask.action === 'specialScroll') {
-    taskLog('执行' + specialTask.keyword + '，检查弹窗')
+    taskLog('执行' + specialTask.action + ' [' + specialTask.keywords.join('|') + ']，检查弹窗')
     for (let i = 0; i < 2; i++) {
       sleep(4000)
       if (findAndClickByTextVisible(/^去逛逛$/)) {
@@ -618,6 +645,7 @@ function findAndExecuteExploreTask () {
     return false
   }
 
+  let ocrNodes = null   // 惰性 OCR：首次遇到候选按钮时才识别一次并复用
   for (let node of allNodes) {
     let text = node.text
     if (!text) continue
@@ -640,14 +668,15 @@ function findAndExecuteExploreTask () {
     }
     let centerY = bd.centerY()
 
-    let skipKeyword = findKeywordInSameRow(allNodes, centerY, SKIP_KEYWORDS)
+    if (!ocrNodes) ocrNodes = getOcrTextNodes()
+    let skipKeyword = findKeywordInSameRow(ocrNodes, centerY, SKIP_KEYWORDS)
     if (skipKeyword) {
       taskLog('跳过"' + skipKeyword + '"行的按钮: "' + text + '"')
       continue
     }
 
-    let specialTask = findSpecialTaskInSameRow(allNodes, centerY)
-    let waitTime = getWaitTimeForSameRow(allNodes, centerY)
+    let specialMatch = findSpecialTaskInSameRow(ocrNodes, centerY)
+    let waitTime = getWaitTimeForSameRow(ocrNodes, centerY)
 
     taskLog('找到探索任务按钮: "' + text + '" 点击: (' + bd.centerX() + ', ' + bd.centerY() + ')')
     automator.click(bd.centerX(), bd.centerY())
@@ -655,11 +684,11 @@ function findAndExecuteExploreTask () {
 
     handlePopupDialog()
 
-    if (specialTask) {
-      taskLog('走特殊任务分支: ' + specialTask.keyword)
-      executeSpecialTask(specialTask)
-      if (specialTask.waitTime > 0) {
-        sleep(specialTask.waitTime)
+    if (specialMatch) {
+      taskLog('走特殊任务分支: ' + specialMatch.task.action + '（命中' + specialMatch.matchedKeyword + '）')
+      executeSpecialTask(specialMatch.task)
+      if (specialMatch.task.waitTime > 0) {
+        sleep(specialMatch.task.waitTime)
       }
     } else {
       taskLog('走普通任务分支')

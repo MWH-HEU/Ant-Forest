@@ -99,7 +99,7 @@ if (executeByTimeTask) {
     sleep(2000)
     // 找「赚能量」入口
     taskLog('查找赚能量入口')
-    let earnEntry = widgetUtils.widgetGetOne('.*赚能量.*', 10000)
+    let earnEntry = widgetUtils.widgetGetOne('.*赚能量.*', 3000)
     if (earnEntry) {
       taskLog('点击赚能量')
       automator.clickCenter(earnEntry)
@@ -385,7 +385,7 @@ function openSpeedRacePage () {
   widgetUtils.widgetWaiting('.*(蚂蚁森林|森林|收集能量|浇水|去保护|找能量|森林广场).*', '等待蚂蚁森林页面', 10000)
   sleep(2000)
   taskLog('查找赚能量入口')
-  let earnEntry = widgetUtils.widgetGetOne('.*赚能量.*', 10000)
+  let earnEntry = widgetUtils.widgetGetOne('.*赚能量.*', 3000)
   if (earnEntry) {
     taskLog('点击赚能量')
     automator.clickCenter(earnEntry)

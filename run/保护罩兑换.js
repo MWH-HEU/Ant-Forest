@@ -277,7 +277,7 @@ function isOnAntForestPage () {
 function isOnBackpackPage () {
   let texts = ['道具', '伙伴', '套装', '皮肤', '挂件', '背景']
   for (let i = 0; i < texts.length; i++) {
-    let result = widgetUtils.widgetWaiting(texts[i], '背包页面', 10000)
+    let result = widgetUtils.widgetWaiting(texts[i], '背包页面', 4000)
     if (!result) {
       taskLog('未检测到"' + texts[i] + '"，不在背包界面')
       return false
@@ -291,7 +291,7 @@ function isOnBackpackPage () {
 function isOnVitalityShopPage () {
   let texts = ['活力值兑换', '获取更多活力值', '推荐']
   for (let i = 0; i < texts.length; i++) {
-    let result = widgetUtils.widgetWaiting('^' + texts[i] + '$', texts[i], 10000)
+    let result = widgetUtils.widgetWaiting('^' + texts[i] + '$', texts[i], 4000)
     if (!result) {
       taskLog('未检测到"' + texts[i] + '"，不在活力值积分商店')
       return false
@@ -860,8 +860,8 @@ function hasUsedItemToday (usedPattern) {
     automator.gestureDown(Math.round(startY), Math.round(startY - dist), 100 + Math.round(Math.random() * 300))
     sleep(2000)
 
-    let hasForest = widgetUtils.widgetWaiting('^森林动态$', '森林动态', 10000)
-    let hasSeeAll = widgetUtils.widgetWaiting('^去看全部$', '去看全部', 10000)
+    let hasForest = widgetUtils.widgetWaiting('^森林动态$', '森林动态', 3000)
+    let hasSeeAll = widgetUtils.widgetWaiting('^去看全部$', '去看全部', 3000)
     if (hasForest && hasSeeAll) {
       foundEntry = true
       break
@@ -881,7 +881,7 @@ function hasUsedItemToday (usedPattern) {
   sleep(4000)
 
   // 判断是否在森林动态界面：只根据"动态"判断（完全匹配）；进入后若未找到"今天"则说明当天未使用，直接返回
-  let dongtaiResult = widgetUtils.widgetWaiting('^动态$', '动态', 10000)
+  let dongtaiResult = widgetUtils.widgetWaiting('^动态$', '动态', 6000)
   if (!dongtaiResult) {
     taskLog('未检测到"动态"，不在森林动态界面')
     return false
@@ -889,7 +889,7 @@ function hasUsedItemToday (usedPattern) {
   taskLog('检测到"动态"，确认在森林动态界面')
 
   // 进入森林动态后，若未找到"今天"则说明当天未使用，直接返回（false）
-  let todayResult = widgetUtils.widgetWaiting('^今天$', '今天', 10000)
+  let todayResult = widgetUtils.widgetWaiting('^今天$', '今天', 6000)
   if (!todayResult) {
     taskLog('未检测到"今天"，当天未使用该道具')
     return false

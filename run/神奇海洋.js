@@ -223,7 +223,7 @@ function openOcean () {
 function isOnOceanPage () {
   let texts = ['蚂蚁森林.*神奇海洋', '.*前去参与保护项目', '^返回$']
   for (let i = 0; i < texts.length; i++) {
-    let result = widgetUtils.widgetWaiting(texts[i], texts[i], 10000)
+    let result = widgetUtils.widgetWaiting(texts[i], texts[i], 3000)
     if (!result) {
       taskLog('未检测到"' + texts[i] + '"，不在神奇海洋界面')
       return false
@@ -240,7 +240,7 @@ function isOnOceanPage () {
 function isOnRewardPage () {
   let texts = ['蚂蚁森林.*神奇海洋', '关闭', '任务图标']
   for (let i = 0; i < texts.length; i++) {
-    let result = widgetUtils.widgetWaiting(texts[i], texts[i], 10000)
+    let result = widgetUtils.widgetWaiting(texts[i], texts[i], 3000)
     if (!result) {
       taskLog('未检测到"' + texts[i] + '"，不在奖励页面')
       return false
@@ -257,7 +257,7 @@ function isOnRewardPage () {
 function isOnFriendPage () {
   let texts = ['蚂蚁森林.*神奇海洋', '.*的神奇海洋']
   for (let i = 0; i < texts.length; i++) {
-    let result = widgetUtils.widgetWaiting(texts[i], texts[i], 10000)
+    let result = widgetUtils.widgetWaiting(texts[i], texts[i], 3000)
     if (!result) {
       taskLog('未检测到"' + texts[i] + '"，不在好友神奇海洋界面')
       return false

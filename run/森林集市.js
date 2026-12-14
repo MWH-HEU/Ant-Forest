@@ -137,7 +137,7 @@ function enterMarket () {
  */
 function closeFirstPurchaseRedPack () {
   // 先确认弹窗是否存在（查找"首购红包""点击领取"或"立即领取"文本）
-  if (!widgetUtils.widgetGetOne('首购红包|点击领取|立即领取', 10000)) {
+  if (!widgetUtils.widgetGetOne('首购红包|点击领取|立即领取', 3000)) {
     debugInfo(['未发现首购红包弹窗'])
     return
   }
@@ -345,7 +345,7 @@ function isTaskSameLine (taskPattern) {
  * @returns {boolean} 是否成功点击商品
  */
 function clickGoodDetail () {
-  let clickBtn = widgetUtils.widgetGetOne('到手价|入会价|优惠后|补贴后|天猫加补后|绿色制造|绿色运输|绿色有机', 10000)
+  let clickBtn = widgetUtils.widgetGetOne('到手价|入会价|优惠后|补贴后|天猫加补后|绿色制造|绿色运输|绿色有机', 4000)
   if (clickBtn) {
     taskLog('随机点击一个商品')
     clickBtn.click()

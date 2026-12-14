@@ -172,7 +172,7 @@ function isOnMagicSpeciesPage () {
 function isOnFriendCardPage () {
   let texts = ['好友的卡', '点击抽卡']
   for (let i = 0; i < texts.length; i++) {
-    let result = widgetUtils.widgetWaiting('^' + texts[i] + '$', texts[i], 10000)
+    let result = widgetUtils.widgetWaiting('^' + texts[i] + '$', texts[i], 3000)
     if (result) {
       taskLog('检测到"' + texts[i] + '"，确认在好友的卡页面')
       sleep(4000) // 等待界面加载完成
@@ -187,7 +187,7 @@ function isOnFriendCardPage () {
 function isOnExchangePage () {
   let texts = ['你将获得', '你将换出']
   for (let i = 0; i < texts.length; i++) {
-    let result = widgetUtils.widgetWaiting('^' + texts[i] + '$', texts[i], 10000)
+    let result = widgetUtils.widgetWaiting('^' + texts[i] + '$', texts[i], 3000)
     if (result) {
       taskLog('检测到"' + texts[i] + '"，确认在交换页面')
       sleep(4000) // 等待界面加载完成
@@ -376,8 +376,8 @@ function synthesizeMedal () {
   }
 
   taskLog('检测到需要合成勋章，点击"去合成"')
-  // 等待"去合成"出现，超时10s，等待后sleep 4s
-  widgetUtils.widgetWaiting('^去合成$', '去合成', 10000)
+  // 等待"去合成"出现，超时4s，等待后sleep 4s
+  widgetUtils.widgetWaiting('^去合成$', '去合成', 4000)
   sleep(4000)
   if (!findAndClickByTextVisible(/^去合成$/)) {
     LogFloaty.pushErrorLog('未找到"去合成"，异常退出')
@@ -385,8 +385,8 @@ function synthesizeMedal () {
     return false
   }
 
-  // 等待"点击合成勋章"出现，超时10s，等待后sleep 4s
-  widgetUtils.widgetWaiting('^点击合成勋章$', '点击合成勋章', 10000)
+  // 等待"点击合成勋章"出现，超时4s，等待后sleep 4s
+  widgetUtils.widgetWaiting('^点击合成勋章$', '点击合成勋章', 4000)
   sleep(4000)
 
   if (!findAndClickByTextVisible(/^点击合成勋章$/)) {
@@ -395,8 +395,8 @@ function synthesizeMedal () {
     return false
   }
 
-  // 等待"确认"出现，超时10s，等待后sleep 4s
-  widgetUtils.widgetWaiting('^确认$', '确认', 10000)
+  // 等待"确认"出现，超时4s，等待后sleep 4s
+  widgetUtils.widgetWaiting('^确认$', '确认', 4000)
   sleep(4000)
 
   // 点击"确认"
@@ -406,8 +406,8 @@ function synthesizeMedal () {
     return false
   }
 
-  // 等待"关闭"出现（合成完成），超时10s，完全匹配，等待后sleep 4s
-  widgetUtils.widgetWaiting('^关闭$', '关闭', 10000)
+  // 等待"关闭"出现（合成完成），超时4s，完全匹配，等待后sleep 4s
+  widgetUtils.widgetWaiting('^关闭$', '关闭', 4000)
   sleep(4000)
 
   if (!findAndClickByTextVisible(/^关闭$/)) {

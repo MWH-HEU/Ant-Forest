@@ -238,7 +238,7 @@ function enterFishPage () {
 function isOnFishPage () {
   let texts = ['^规则$', '赠送每日摸鱼次数', '蚂蚁森林.*AI摸鱼']
   for (let i = 0; i < texts.length; i++) {
-    let result = widgetUtils.widgetWaiting(texts[i], texts[i], 10000)
+    let result = widgetUtils.widgetWaiting(texts[i], texts[i], 3000)
     if (result) {
       taskLog('检测到"' + texts[i] + '"，确认在AI摸鱼界面')
       sleep(4000) // 等待界面加载完成
@@ -255,7 +255,7 @@ function isOnFishPage () {
 function isOnTaskPage () {
   let texts = ['^奖励$', '赠送每日摸鱼次数', '^(去完成|已完成)$']
   for (let i = 0; i < texts.length; i++) {
-    let result = widgetUtils.widgetWaiting(texts[i], texts[i], 10000)
+    let result = widgetUtils.widgetWaiting(texts[i], texts[i], 3000)
     if (!result) {
       taskLog('未检测到"' + texts[i] + '"，不在任务界面')
       return false

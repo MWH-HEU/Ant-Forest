@@ -214,7 +214,7 @@ function openPatrol () {
 function isOnProtectedArea () {
   let texts = ['路线', '图鉴']
   for (let i = 0; i < texts.length; i++) {
-    let result = widgetUtils.widgetWaiting(texts[i], texts[i], 10000)
+    let result = widgetUtils.widgetWaiting(texts[i], texts[i], 3000)
     if (!result) {
       taskLog('未检测到"' + texts[i] + '"，不在旧版巡护界面')
       return false
@@ -231,7 +231,7 @@ function isOnProtectedArea () {
 function isOnNewPatrolPage () {
   let texts = ['排行榜', '切换地图', '更多步数']
   for (let i = 0; i < texts.length; i++) {
-    let result = widgetUtils.widgetWaiting(texts[i], texts[i], 10000)
+    let result = widgetUtils.widgetWaiting(texts[i], texts[i], 4000)
     if (!result) {
       taskLog('未检测到"' + texts[i] + '"，不在新版巡护界面')
       return false
@@ -247,7 +247,7 @@ function isOnNewPatrolPage () {
 // 后续文本：步数不足|去兑换|已兑换|逛一逛|去看看|继续看|已完成|已领取
 function isOnTaskPage () {
   // 必须有"巡护机会"
-  if (!widgetUtils.widgetWaiting('.*巡护机会', '.*巡护机会', 10000)) {
+  if (!widgetUtils.widgetWaiting('.*巡护机会', '.*巡护机会', 3000)) {
     taskLog('未检测到"巡护机会"，不在任务界面')
     return false
   }
@@ -255,7 +255,7 @@ function isOnTaskPage () {
 
   // 后续文本任一命中即可
   let anyText = '步数不足|去兑换|已兑换|逛一逛|去看看|继续看|已完成|已领取'
-  if (!widgetUtils.widgetWaiting(anyText, anyText, 10000)) {
+  if (!widgetUtils.widgetWaiting(anyText, anyText, 3000)) {
     taskLog('未检测到任务界面按钮文本')
     return false
   }

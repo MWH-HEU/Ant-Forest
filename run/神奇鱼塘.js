@@ -266,7 +266,7 @@ function handleFeedDialog () {
   taskLog('处理"领取并投喂"弹窗')
 
   // 等待"领取并投喂"弹窗出现
-  widgetUtils.widgetWaiting('领取并投喂', '领取并投喂弹窗', 10000)
+  widgetUtils.widgetWaiting('领取并投喂', '领取并投喂弹窗', 4000)
 
   if (findAndClickByTextVisible(/领取并投喂/)) {
     taskLog('已点击"领取并投喂"，返回上一页')
@@ -338,7 +338,7 @@ function clickGetEnergy () {
  */
 function waitForTaskPage () {
   taskLog('等待任务页面加载')
-  let checkResult = widgetUtils.widgetWaiting('.*(每天提醒我收绿色打卡能量|点击1个商品进入详情页|参与绿色科普答题|去蚂蚁森林收更多能量).*', '任务页面', 10000)
+  let checkResult = widgetUtils.widgetWaiting('.*(每天提醒我收绿色打卡能量|点击1个商品进入详情页|参与绿色科普答题|去蚂蚁森林收更多能量).*', '任务页面', 3000)
   if (checkResult) {
     taskLog('任务页面已加载')
     sleep(2000)
@@ -407,7 +407,7 @@ function doBrowseTask () {
   taskLog('执行浏览商品任务')
 
   // 入口先判断"做任务领奖励"弹窗
-  let dlg = widgetUtils.widgetWaiting('做任务领奖励', '做任务领奖励弹窗', 10000)
+  let dlg = widgetUtils.widgetWaiting('做任务领奖励', '做任务领奖励弹窗', 3000)
   if (dlg) {
     taskLog('检测到"做任务领奖励"，点击')
     findAndClickByTextVisible(/做任务领奖励/)
@@ -432,7 +432,7 @@ function doBrowseTask () {
     sleep(3000)
 
     // 优先匹配"抵"（完全匹配），其次匹配"抵后价..."
-    let clickBtn = widgetUtils.widgetGetOne('^抵$|抵后价.*', 10000)
+    let clickBtn = widgetUtils.widgetGetOne('^抵$|抵后价.*', 3000)
     if (clickBtn) {
       taskLog('找到商品，点击')
       clickBtn.click()
@@ -464,7 +464,7 @@ function doQuizTask () {
   taskLog('执行答题任务')
 
   taskLog('等待答题弹窗加载')
-  widgetUtils.widgetWaiting('.*(绿色答题|提交答案).*', '答题弹窗', 10000)
+  widgetUtils.widgetWaiting('.*(绿色答题|提交答案).*', '答题弹窗', 3000)
   sleep(2000)
 
   // 点击第一个选项 A.

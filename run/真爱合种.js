@@ -212,7 +212,7 @@ function isOnLoveCoPlantPage () {
   ]
   for (let i = 0; i < checks.length; i++) {
     let check = checks[i]
-    if (!widgetUtils.widgetWaiting(check.pattern, '真爱合种页面-' + check.name, 10000)) {
+    if (!widgetUtils.widgetWaiting(check.pattern, '真爱合种页面-' + check.name, 3000)) {
       taskLog('未检测到"' + check.name + '"，不在真爱合种页面')
       return false
     }
@@ -241,7 +241,7 @@ function enterLoveCoPlantPage () {
 
   // 首页稳定后再查找入口
   sleep(3000)
-  let entry = widgetUtils.widgetGetOne('.*真爱合种.*', 10000)
+  let entry = widgetUtils.widgetGetOne('.*真爱合种.*', 3000)
   if (!entry) {
     errorInfo('未找到真爱合种入口')
     return false
@@ -273,11 +273,11 @@ function enterLoveCoPlantPage () {
  * @returns {boolean} 是否在攒能量明细页面
  */
 function isOnEnergyDetailPage () {
-  if (!widgetUtils.widgetWaiting('真爱合种攒能量明细', '攒能量明细页面', 10000)) {
+  if (!widgetUtils.widgetWaiting('真爱合种攒能量明细', '攒能量明细页面', 3000)) {
     taskLog('未检测到"真爱合种攒能量明细"，不在攒能量明细页面')
     return false
   }
-  if (!widgetUtils.widgetWaiting('攒能量明细', '攒能量明细页面', 10000)) {
+  if (!widgetUtils.widgetWaiting('攒能量明细', '攒能量明细页面', 3000)) {
     taskLog('未检测到"攒能量明细"，不在攒能量明细页面')
     return false
   }

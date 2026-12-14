@@ -196,7 +196,7 @@ function claimAllLotteries () {
 function isOnRewardPage () {
   let texts = ['我的活力值', '关闭奖励弹窗']
   for (let i = 0; i < texts.length; i++) {
-    let result = widgetUtils.widgetWaiting('^' + texts[i] + '$', texts[i], 10000)
+    let result = widgetUtils.widgetWaiting('^' + texts[i] + '$', texts[i], 3000)
     if (result) {
       taskLog('检测到"' + texts[i] + '"，确认在领奖励页面')
       return true

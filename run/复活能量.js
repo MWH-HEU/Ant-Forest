@@ -182,7 +182,7 @@ function enterAntForest() {
  * @returns {boolean} 是否成功切换到总能量榜
  */
 function clickEnergyRankTab() {
-  let energyRank = widgetUtils.widgetGetById('rank-tab-energyRank', 10000)
+  let energyRank = widgetUtils.widgetGetById('rank-tab-energyRank', 3000)
   if (energyRank) {
     debugInfo(['通过ID找到总能量榜按钮: {}', energyRank.text()])
     energyRank.click()
@@ -306,7 +306,7 @@ function enterEnergyRankFirstTime() {
 function checkInEnergyRank() {
   let texts = ['排行榜', '日榜', '周榜', '总榜', '总能量榜']
   for (let i = 0; i < texts.length; i++) {
-    let result = widgetUtils.widgetWaiting(texts[i], '总能量榜页面', 10000)
+    let result = widgetUtils.widgetWaiting(texts[i], '总能量榜页面', 6000)
     if (!result) {
       taskLog('未检测到"' + texts[i] + '"，不在总能量榜页面')
       return false
@@ -641,7 +641,7 @@ function main() {
       // 无论成功失败，此时都在好友页面，goBack返回总榜
       goBack()
       // 检查是否回到总榜（只检查"排行榜"）
-      let inRank = widgetUtils.widgetWaiting('排行榜', '总能量榜页面', 10000)
+      let inRank = widgetUtils.widgetWaiting('排行榜', '总能量榜页面', 3000)
       if (!inRank) {
         // 不在总榜，重新进入蚂蚁森林进总榜
         taskLog('goBack后不在总榜，重新进入蚂蚁森林')

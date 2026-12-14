@@ -118,12 +118,12 @@ function findAndClickByTextVisible (pattern) {
 }
 
 function isOnRewardPage () {
-  let result = widgetUtils.widgetWaiting('我的活力值', '领奖励页面', 10000)
+  let result = widgetUtils.widgetWaiting('我的活力值', '领奖励页面', 3000)
   if (!result) {
     taskLog('未检测到"我的活力值"，不在领奖励页面')
     return false
   }
-  let closeResult = widgetUtils.widgetWaiting('关闭奖励弹窗', '领奖励页面', 10000)
+  let closeResult = widgetUtils.widgetWaiting('关闭奖励弹窗', '领奖励页面', 3000)
   if (!closeResult) {
     taskLog('未检测到"关闭奖励弹窗"，不在领奖励页面')
     return false
@@ -275,7 +275,7 @@ function handlePopupDialog () {
 function isOnForestHuntPage () {
   let texts = ['明细', '一键连抽.*']
   for (let i = 0; i < texts.length; i++) {
-    let result = widgetUtils.widgetWaiting(texts[i], '森林寻宝页面', 10000)
+    let result = widgetUtils.widgetWaiting(texts[i], '森林寻宝页面', 3000)
     if (!result) {
       taskLog('未检测到"' + texts[i] + '"，不在森林寻宝界面')
       return false
@@ -327,7 +327,7 @@ function enterForestHuntPage () {
 
   // 通过"我的活力值"反推进入森林寻宝
   taskLog('通过"我的活力值"反推进入森林寻宝')
-  let vitality = widgetUtils.widgetGetOne('我的活力值', 10000)
+  let vitality = widgetUtils.widgetGetOne('我的活力值', 3000)
   if (!vitality) {
     taskLog('未找到"我的活力值"')
     return false

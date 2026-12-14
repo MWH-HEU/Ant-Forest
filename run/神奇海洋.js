@@ -592,13 +592,16 @@ const SPECIAL_TASKS = [
 ]
 
 // 排除项：按钮同行包含任一关键词则跳过
-const SKIP_KEYWORDS = ['去快手看蚂蚁森林', '逛一逛百度地图', '随机获得海洋伙伴线索拼图2块', '连续3天来海洋', '玩一玩得拼图', '随机获得海洋伙伴线索拼图3块']
+const SKIP_KEYWORDS = ['去快手看蚂蚁森林', '逛一逛百度地图', '随机获得海洋伙伴线索拼图2块', '连续3天来海洋', '玩一玩得拼图', '随机获得海洋伙伴线索拼图3块', '清理自己垃圾']
+
+// "帮好友清理垃圾"本次运行是否已执行过（每次执行脚本仅执行一次）
+let friendCleanExecuted = false
 
 // 长等待关键词：普通任务同行命中则等待25s
 const LONG_WAIT_KEYWORDS = ['逛一逛闲鱼', '去淘宝看科普视频']
 
 // 探索任务按钮（完全匹配）
-const EXPLORE_BUTTONS = ['去看看', '去逛逛', '去完成', '去答题']
+const EXPLORE_BUTTONS = ['去看看', '去逛逛', '去完成', '去答题', '去清理']
 
 // ============ 任务执行 ============
 
@@ -713,6 +716,9 @@ function executeFriendCleanTask () {
     taskLog('不在好友神奇海洋界面')
     return
   }
+
+  // 已确认进入好友页，标记为已执行（本次运行不再重复执行）
+  friendCleanExecuted = true
 
   // 仅收集一次垃圾
   collectFriendTrashOnce()
@@ -967,6 +973,12 @@ function findAndExecuteExploreTask () {
 
     // 特殊任务判断
     let specialTask = findSpecialTaskInSameRow(allNodes, centerY)
+
+    // "帮好友清理垃圾"每次脚本仅执行一次：已执行过则跳过该按钮（避免重复点进好友页）
+    if (specialTask && specialTask.action === 'friendClean' && friendCleanExecuted) {
+      taskLog('本次运行已执行过"帮好友清理垃圾"，跳过该按钮')
+      continue
+    }
 
     taskLog('找到探索任务按钮: "' + text + '" 点击: (' + bd.centerX() + ', ' + bd.centerY() + ')')
     automator.click(bd.centerX(), bd.centerY())

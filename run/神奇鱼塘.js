@@ -398,7 +398,96 @@ function checkDialogAndClose () {
 }
 
 /**
- * 执行浏览商品任务：入口先判断"做任务领奖励"弹窗，存在则点击后直接返回；
+ * 按文本查找弹窗内的 clickable 按钮：优先同级兄弟控件，其次上一级（父控件本身），仅向上找1层
+ * @param {RegExp} pattern - 匹配弹窗文本的正则
+ * @returns {Object|null} clickable 控件的 bounds，未找到返回 null
+ */
+function findClickableNearText (pattern) {
+  let nodes = widgetInspector.detectAllNodesVisible().nodes
+  if (!nodes || nodes.length === 0) return null
+
+  let screenArea = config.device_width * config.device_height
+
+  for (let info of nodes) {
+    if (!pattern.test(info.text)) continue
+    let node = info.node
+    if (!node) continue
+
+    let candidates = []
+    try {
+      let parent = node.parent()
+      if (parent) {
+        // 同级：遍历兄弟控件，收集 clickable（排除文本节点自身）
+        let childCount = parent.childCount()
+        for (let i = 0; i < childCount; i++) {
+          let child = parent.child(i)
+          if (!child) continue
+          if (!child.clickable()) continue
+          let cbd = child.bounds()
+          let tbd = info.bounds
+          if (cbd && tbd && cbd.left === tbd.left && cbd.top === tbd.top &&
+              cbd.right === tbd.right && cbd.bottom === tbd.bottom) continue
+          candidates.push(child)
+        }
+        // 上一级：仅父控件本身
+        if (candidates.length === 0 && parent.clickable()) {
+          candidates.push(parent)
+        }
+      }
+    } catch (e) {}
+
+    // 取面积最小（最像按钮）且非全屏遮罩的 clickable
+    let best = null
+    let bestArea = 0
+    for (let c of candidates) {
+      let bd = c.bounds()
+      if (!bd) continue
+      let area = bd.width() * bd.height()
+      if (area <= 0 || area > screenArea * 0.8) continue
+      if (!best || area < bestArea) {
+        best = bd
+        bestArea = area
+      }
+    }
+    if (best) return best
+  }
+  return null
+}
+
+/**
+ * 处理"做任务领奖励"弹窗：
+ * 文本匹配"当前已完成.*个任务|完成.*次可领"，点同级/上一级的 clickable 按钮；
+ * 找不到 clickable 时用 OCR 识别"做任务"并点击
+ * @returns {boolean} 是否点击了弹窗按钮
+ */
+function handleTaskRewardDialog () {
+  taskLog('判断"做任务领奖励"弹窗')
+
+  let bd = findClickableNearText(/当前已完成.*个任务|完成.*次可领/)
+  if (bd) {
+    taskLog('找到"做任务领奖励"弹窗按钮: 点击: (' + bd.centerX() + ', ' + bd.centerY() + ')')
+    automator.click(bd.centerX(), bd.centerY())
+    return true
+  }
+
+  // 兜底：OCR 识别"做任务"
+  let ocrResult = widgetInspector.detectByOcr()
+  for (let item of ocrResult.results) {
+    if (item.label.indexOf('做任务') >= 0) {
+      let bounds = item.bounds
+      taskLog('OCR找到"做任务": 点击: (' + bounds.centerX() + ', ' + bounds.centerY() + ')')
+      automator.click(bounds.centerX(), bounds.centerY())
+      return true
+    }
+  }
+
+  taskLog('未检测到"做任务领奖励"弹窗')
+  return false
+}
+
+/**
+ * 执行浏览商品任务：入口先判断"做任务领奖励"弹窗（按文本找同级/上一级 clickable，
+ * 找不到则 OCR 识别"做任务"），存在则点击后直接返回；
  * 不存在则循环3次"滑动→查找并点击商品→返回列表"，
  * 每次优先匹配"抵"（完全匹配）或"抵后价..."商品并点击；循环结束后再返回一次
  * @returns {boolean} 是否成功点击过商品
@@ -407,10 +496,7 @@ function doBrowseTask () {
   taskLog('执行浏览商品任务')
 
   // 入口先判断"做任务领奖励"弹窗
-  let dlg = widgetUtils.widgetWaiting('做任务领奖励', '做任务领奖励弹窗', 3000)
-  if (dlg) {
-    taskLog('检测到"做任务领奖励"，点击')
-    findAndClickByTextVisible(/做任务领奖励/)
+  if (handleTaskRewardDialog()) {
     sleep(4000)
     return
   }

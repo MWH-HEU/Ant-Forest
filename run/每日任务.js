@@ -393,7 +393,7 @@ const SKIP_KEYWORDS = [
   '添加600万医疗保障', '去逛中国移动', '到店支付'
 ]
 
-const EXPLORE_BUTTONS = ['逛一逛', '去看看', '去参与', '去领取', '去守护', '去完成', '去逛逛', '一键浇水', '去浇水', '去参加', '去支持']
+const EXPLORE_BUTTONS = ['逛一逛', '去看看', '去参与', '去领取', '去守护', '去完成', '去逛逛', '一键浇水', '去浇水', '去参加', '去支持', '去邀请']
 
 const LONG_WAIT_KEYWORDS = [
   '获取更多', '资讯', '直播', '飞猪',
@@ -539,7 +539,7 @@ function executeSpecialTask (specialTask) {
       sleep(1000)
     }
 
-    // 上滑直到找到"活动时间"（参考主函数找"践行绿色行为"，改为上滑）
+    // 上滑直到找到"活动时间"（参考主函数找 PAGE_END_KEYWORDS，改为上滑）
     let maxUpScrolls = 10
     let upScrollCount = 0
     let activityNode = null
@@ -632,7 +632,12 @@ function executeSpecialTask (specialTask) {
         }
       }
       // "更多好友|去邀请"相当于没有更多了，视为任务完成
-      let endNode = nodes.find(n => n.text && /更多好友|去邀请/.test(n.text))
+      let endNode = nodes.find(n => {
+        if (!n.text || !n.bounds) return false
+        if (!/更多好友|去邀请/.test(n.text)) return false
+        return n.bounds.top >= 0 && n.bounds.bottom <= h &&
+               n.bounds.left >= 0 && n.bounds.right <= config.device_width
+      })
       if (endNode) {
         taskLog('检测到"更多好友|去邀请"，视为任务完成')
         break

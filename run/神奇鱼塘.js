@@ -8,7 +8,7 @@
  *    - 浏览商品：入口先处理"做任务领奖励"弹窗，否则循环下滑查找"抵"/"抵后价"商品并点击
  *    - 绿色答题：依次点击A.选项→提交答案→立即收能量
  *    - 去蚂蚁森林：进入后等待3秒返回，杀掉支付宝进程
- * 5. 每完成一个任务后重进鱼塘→收能量→点得能量→等任务页面，直至3个任务全部完成
+ * 5. 每完成一个任务后重进鱼塘→点得能量→等任务页面，直至3个任务全部完成
  * 6. 所有任务完成后再次收能量，杀掉进程退出
  */
 let { config, storage_name: _storage_name } = require('../config.js')(runtime, global)
@@ -338,7 +338,7 @@ function clickGetEnergy () {
  */
 function waitForTaskPage () {
   taskLog('等待任务页面加载')
-  let checkResult = widgetUtils.widgetWaiting('.*(每天提醒我收绿色打卡能量|点击1个商品进入详情页|参与绿色科普答题|去蚂蚁森林收更多能量).*', '任务页面', 3000)
+  let checkResult = widgetUtils.widgetWaiting('.*(每天提醒我收绿色打卡能量|点击1个商品进入详情页|参与绿色科普答题|去蚂蚁森林收更多能量).*', '任务页面', 6000)
   if (checkResult) {
     taskLog('任务页面已加载')
     sleep(2000)
@@ -487,7 +487,7 @@ function handleTaskRewardDialog () {
 
 /**
  * 执行浏览商品任务：入口先判断"做任务领奖励"弹窗（按文本找同级/上一级 clickable，
- * 找不到则 OCR 识别"做任务"），存在则点击后直接返回；
+ * 找不到则 OCR 识别"做任务"），存在则点击→等待4s→返回→等待4s→点击"立刻前进"，继续正常流程；
  * 不存在则循环3次"滑动→查找并点击商品→返回列表"，
  * 每次优先匹配"抵"（完全匹配）或"抵后价..."商品并点击；循环结束后再返回一次
  * @returns {boolean} 是否成功点击过商品
@@ -498,7 +498,9 @@ function doBrowseTask () {
   // 入口先判断"做任务领奖励"弹窗
   if (handleTaskRewardDialog()) {
     sleep(4000)
-    return
+    goBack()
+    sleep(4000)
+    findAndClickByTextVisible(/立刻前进/)
   }
 
   // 等待商品列表页面加载
@@ -689,8 +691,11 @@ function main () {
 
   taskLog('=== 步骤1: 打开神奇鱼塘 ===')
   if (!openFishPool()) {
-    errorInfo('打开神奇鱼塘失败')
-    exitScript()
+    taskLog('打开神奇鱼塘失败，重试一次')
+    if (!openFishPool()) {
+      errorInfo('打开神奇鱼塘失败')
+      exitScript()
+    }
   }
 
   taskLog('=== 步骤2: 先收一次能量 ===')
@@ -714,10 +719,8 @@ function main () {
     let tasksDone = 0
     while (findAndExecuteTasks()) {
       tasksDone++
-      // 执行完每个任务后：重进鱼塘→收能量→点得能量→等任务页面
+      // 执行完每个任务后：重进鱼塘→点得能量→等任务页面
       openFishPool()
-      sleep(2000)
-      collectOwnEnergy()
       sleep(2000)
       clickGetEnergy()
       sleep(2000)
@@ -734,7 +737,7 @@ function main () {
   taskLog('所有任务执行完毕')
   // 重新进入鱼塘，收取能量后杀掉进程
   openFishPool()
-  sleep(4000)
+  sleep(2000)
   collectOwnEnergy()
   sleep(2000)
   exitScript()

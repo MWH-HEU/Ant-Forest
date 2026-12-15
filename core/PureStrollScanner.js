@@ -1,15 +1,16 @@
 /*
  * @Author: Auto-generated for Ant-Forest
  * @Description: 纯净逛一逛收集器
- * 仅保留逐个进入好友并收取能量，不读取能量数值、不做能量统计
- * 不执行能量雨、每日奖励领取、回馈浇水、森林赠礼等额外逻辑，不处理组队状态
+ * 按原 StrollScanner 模板保留逛一逛循环、好友信息判定、能量统计、森林赠礼领取
+ * 不执行能量雨、每日奖励领取、回馈浇水、自动使用双击卡
  */
 let { config: _config, storage_name: _storage_name } = require('../config.js')(runtime, global)
 let singletonRequire = require('../lib/SingletonRequirer.js')(runtime, global)
+let { debugInfo, logInfo, warnInfo, errorInfo, infoLog } = singletonRequire('LogUtils')
 let _widgetUtils = singletonRequire('WidgetUtils')
 let automator = singletonRequire('Automator')
 let _commonFunctions = singletonRequire('CommonFunction')
-let { debugInfo, logInfo, warnInfo, errorInfo } = singletonRequire('LogUtils')
+let AntForestDao = singletonRequire('AntForestDao')
 let OpenCvUtil = require('../lib/OpenCvUtil.js')
 let localOcrUtil = require('../lib/LocalOcrUtil.js')
 let WarningFloaty = singletonRequire('WarningFloaty')
@@ -19,6 +20,7 @@ let YoloDetection = singletonRequire('YoloDetectionUtil')
 let PureBaseScanner = require('./BaseScanner.js')
 
 const DuplicateChecker = function () {
+
   this.duplicateChecked = {}
 
   /**
@@ -38,7 +40,7 @@ const DuplicateChecker = function () {
 
   /**
    * 记录 白名单、保护罩好友 重复访问次数的数据
-   * @param {*} obj
+   * @param {*} obj 
    */
   this.pushIntoDuplicated = function (obj) {
     let exist = this.duplicateChecked[obj.name]
@@ -48,6 +50,7 @@ const DuplicateChecker = function () {
       exist = { name: obj.name, count: 1 }
     }
     this.duplicateChecked[obj.name] = exist
+
   }
 
   /**
@@ -59,6 +62,7 @@ const DuplicateChecker = function () {
       this.duplicateChecked[key].count = 0
     })
   }
+
 }
 
 const PureStrollScannerImpl = function () {
@@ -67,6 +71,7 @@ const PureStrollScannerImpl = function () {
   this.init = function (option) {
     this.current_time = option.currentTime || 0
     this.increased_energy = option.increasedEnergy || 0
+    this.group_execute_mode = option.group_execute_mode || false
     this.createNewThreadPool()
   }
 
@@ -85,8 +90,8 @@ const PureStrollScannerImpl = function () {
 
   /**
    * 执行收集操作
-   *
-   * @return {Object} 收集结果（不包含能量数值统计）
+   * 
+   * @return {Object} 收集结果（包含 collectAny 等状态）
    */
   this.collecting = function () {
     let hasNext = true
@@ -135,8 +140,8 @@ const PureStrollScannerImpl = function () {
     }
   }
 
-  this.doIfProtected = function () {
-    // 保护罩好友直接跳过，无需额外操作
+  this.doIfProtected = function (obj) {
+    //
   }
 
   /**
@@ -178,8 +183,15 @@ PureStrollScannerImpl.prototype.collectTargetFriend = function () {
   // 未找到好友首页控件 循环等待三次
   while ((alternativeFriendOrDone = _widgetUtils.alternativeWidget(_config.friend_home_check_regex, _config.stroll_end_ui_content || /找能量共获得.*/, null, false, null, { algorithm: 'PVDFS' })) !== 1) {
     // 找到了结束标志信息 停止逛一逛
+    let ended = false
     if (alternativeFriendOrDone === 2) {
       debugInfo('逛一逛啥也没有，不再瞎逛')
+      ended = true
+    }
+    if (this.checkEnergyRainEnd()) {
+      ended = true
+    }
+    if (ended) {
       return false
     }
     debugInfo(
@@ -227,6 +239,7 @@ PureStrollScannerImpl.prototype.collectTargetFriend = function () {
     }
     this.lastFriendName = name
   } else {
+    this.checkEnergyRainEnd()
     return false
   }
   let skip = false
@@ -252,7 +265,7 @@ PureStrollScannerImpl.prototype.collectTargetFriend = function () {
   this.saveButtonRegionIfNeeded()
   let result = this.doCollectTargetFriend(obj)
   if (!this.current_friend_collected) {
-    // 当前好友未找到可收取能量球（保护罩、非好友首页等无法判定的情况不计入）
+    // 当前好友未收到能量（组队模式、保护罩、非好友首页等无法判定的情况不计入）
     this.duplicateChecker.pushIntoDuplicated(obj)
   } else {
     this.duplicateChecker.resetAll()
@@ -261,29 +274,142 @@ PureStrollScannerImpl.prototype.collectTargetFriend = function () {
 }
 
 /**
- * 仅收取好友能量：不读取任何能量数值、不做能量统计
+ * 遇到能量雨入口时按原版逻辑结束逛一逛，但纯净脚本不执行能量雨
  */
-PureStrollScannerImpl.prototype.doCollectTargetFriend = function (obj) {
-  debugInfo(['准备开始收取好友：{}', obj.name])
+PureStrollScannerImpl.prototype.checkEnergyRainEnd = function () {
+  let target = null
+  auto.clearCache && auto.clearCache()
+  if ((target = _widgetUtils.widgetGetOne(_config.rain_entry_content || '.*能量雨.*', 500, true)) != null) {
+    // 首页也有能量雨标志，确认仍停留在个人首页则不结束
+    if (_widgetUtils.widgetCheck(_config.home_ui_content, 500)) {
+      warnInfo('找到能量雨标志，但是当前依旧在个人首页')
+      return false
+    }
+    debugInfo('找到能量雨入口，纯净模式不执行能量雨，结束逛一逛')
+    return true
+  }
+  return false
+}
+
+/**
+ * 好友能量收取完整流程（按原 BaseScanner.doCollectTargetFriend 模板）
+ * 保留能量读取/统计、保护罩、组队分支、等待刷新、森林赠礼领取
+ * 去除回馈浇水、自动使用双击卡等额外动作
+ */
+PureStrollScannerImpl.prototype.doCollectTargetFriend = function (obj, toastListenThread) {
+  debugInfo(['准备开始收取好友：「{}」', obj.name])
   this.target = obj.name
-  this.current_friend_collected = false
-  let toastListenThread = this.protectDetect(_config.package_name || 'com.eg.android.AlipayGphone', obj.name)
+  this.current_friend_collected = true
+  let regetFriendName = this.getFriendName()
+  if (regetFriendName != obj.name) {
+    if (regetFriendName == false) {
+      warnInfo(['当前非好友首页 估计已经结束'])
+      return false
+    }
+    warnInfo(['重新通过控件获取好友名称为：{} 和旧值「{}」不符，重置好友名称', regetFriendName, obj.name])
+    obj.name = regetFriendName
+  }
+  if (this.group_execute_mode) {
+    warnInfo('组队模式 不再获取好友能量信息')
+    this.collectEnergy()
+    return this.backToListIfNeeded(false, obj)
+  }
+  let preGot, postGet, rentery = false
+  try {
+    preGot = _widgetUtils.getYouCollectEnergy() || 0
+  } catch (e) {
+    errorInfo('[' + obj.name + ']获取收集前能量异常' + e)
+    _commonFunctions.printExceptionStack(e)
+  }
+  toastListenThread = toastListenThread || this.protectDetect(_config.package_name || 'com.eg.android.AlipayGphone', obj.name)
+  let screen = null
+  if (_config.save_yolo_train_data) {
+    screen = images.copy(_commonFunctions.checkCaptureScreenPermission(), true)
+  }
   this.collectEnergy()
   if (this.isProtected) {
     debugInfo(['异步判定已使用了保护罩，跳过后续操作 name: {}', obj.name])
-    events.removeAllListeners('toast')
     return this.backToListIfNeeded(false, obj, toastListenThread)
   }
-  if (this.collect_operated) {
-    this.current_friend_collected = true
-    this.collect_any = true
-    logInfo(['收取好友:{} 完成', obj.name])
-  } else {
-    this.nocollect_count++
-    debugInfo(['好友:{} 未找到可收取能量球', obj.name])
+  try {
+    // 等待控件数据刷新
+    let { postCollected } = this.waitEnergyChangedIfCollected(preGot)
+    postGet = postCollected
+  } catch (e) {
+    errorInfo('[' + obj.name + ']获取收取后能量异常' + e)
+    _commonFunctions.printExceptionStack(e)
   }
+  let collectedEnergy = postGet - preGot
+  debugInfo(['执行前，收集数据：{}; 执行后，收集数据：{}', preGot, postGet])
+  if (!this.collect_operated) {
+    this.failed_count = (this.failed_count || 0) + 1
+    debugInfo(['未收集能量，失败次数+1 [{}]', this.failed_count])
+    if (_config.use_one_key_collect && !this.one_key_had_success && this.failed_count >= 3) {
+      warnInfo(['一键收从未成功且收取失败次数过多，临时关闭一键收'])
+      _config.use_one_key_collect = false
+    }
+  }
+  if (this.collect_operated && collectedEnergy === 0 && !obj.recheck) {
+    // 没有收集到能量，可能有保护罩，等待1.5秒
+    warnInfo(['未收集到能量，可能当前能量值未刷新或者好友使用了保护罩，等待1.5秒'], true)
+    // 增加冗余校验 可能进入了组队模式 但是进入首页时校验失败
+    let checkGroupMode = _widgetUtils.widgetGetOne('小队能量', 1500)
+    if (checkGroupMode) {
+      warnInfo('检测到当前进入了小队模式 直接返回')
+      this.group_execute_mode = true
+      return this.backToListIfNeeded(false, obj)
+    }
+    try {
+      // 1.5秒后重新获取能量值
+      postGet = _widgetUtils.getYouCollectEnergy() || 0
+      collectedEnergy = postGet - preGot
+    } catch (e) {
+      errorInfo('[' + obj.name + ']二次获取收取后能量异常' + e)
+      _commonFunctions.printExceptionStack(e)
+    }
+  }
+  if (collectedEnergy > 0) {
+    let friendEnergy = _widgetUtils.getFriendCurrentEnergy()
+    this.collect_any = true
+    _commonFunctions.recordFriendCollectInfo({
+      hasSummaryWidget: _config.has_summary_widget,
+      friendName: obj.name,
+      friendEnergy: friendEnergy,
+      postCollect: postGet,
+      preCollect: preGot,
+      helpCollect: 0
+    })
+    logInfo(['收取好友:{} 能量 {}g', obj.name, collectedEnergy])
+    AntForestDao.saveFriendCollect(obj.name, friendEnergy, collectedEnergy, null)
+    this.showCollectSummaryFloaty(collectedEnergy)
+    if (_config.save_yolo_train_data && screen) {
+      YoloTrainHelper.saveImage(screen, '好友界面有可收取能量球')
+    }
+  } else {
+    this.current_friend_collected = false
+    warnInfo(['未收取能量，可能有森林赠礼，延迟等待动画'], true)
+    this.nocollect_count++
+    if (!this.collect_any && this.nocollect_count >= 3) {
+      warnInfo(['如果你首次使用，且无法收取能量，请检查并关闭MIUI电诈防护功能，具体见可视化配置中常见问题，不要再单独来问，谢谢'], true)
+    }
+  }
+  // 是否需要校验森林赠礼：开启开关则每个好友都查，否则沿用"整场未收到能量才查"
+  let needGiftCheck = _config.check_plant_reward_every_friend || !this.collect_any
+  // 需要查赠礼时统一等待，等收取动画播完再截图
+  if (needGiftCheck) {
+    sleep(1000)
+  }
+  // 未收到能量时保存训练图（保持在等待之后截图）
+  if (!this.current_friend_collected) {
+    YoloTrainHelper.saveImage(_commonFunctions.captureScreen(), '未能收取能量', 'friend_no_energy', _config.save_no_energy_train_data)
+  }
+  // 校验是否有森林赠礼
+  if (needGiftCheck && this.checkForPlantReward()) {
+    infoLog(['好友「{}」有森林赠礼，已领取', obj.name])
+  }
+  screen && screen.recycle()
   events.removeAllListeners('toast')
-  return this.backToListIfNeeded(false, obj)
+  return this.backToListIfNeeded(rentery, obj)
 }
 
 PureStrollScannerImpl.prototype.saveButtonRegionIfNeeded = function () {
@@ -296,8 +422,8 @@ PureStrollScannerImpl.prototype.saveButtonRegionIfNeeded = function () {
     debugInfo(['保存重新生成的逛一逛按钮区域：{}', JSON.stringify([_config.stroll_button_left, _config.stroll_button_top, _config.stroll_button_width, _config.stroll_button_height])])
   }
 }
-
 module.exports = PureStrollScannerImpl
+
 
 // inner functions
 
@@ -330,7 +456,7 @@ function regenerateByYolo (screen) {
   let yoloCheck = YoloDetection.forward(screen, { labelRegex: 'stroll_btn' })
   if (yoloCheck && yoloCheck.length > 0) {
     let bounds = yoloCheck[0]
-    let region = [
+    region = [
       bounds.x, bounds.y,
       bounds.width, bounds.height
     ]
@@ -338,6 +464,7 @@ function regenerateByYolo (screen) {
     return true
   }
   return false
+
 }
 
 function regenerateByOcr (screen) {
@@ -347,7 +474,7 @@ function regenerateByOcr (screen) {
     if (!bounds) {
       return false
     }
-    let region = [
+    region = [
       bounds.left, bounds.top,
       bounds.width(), bounds.height()
     ]
@@ -365,7 +492,7 @@ function regenerateByImg (screen) {
     imagePoint = OpenCvUtil.findBySIFTGrayBase64(screen, _config.image_config.stroll_icon)
   }
   if (imagePoint) {
-    let region = [
+    region = [
       Math.floor(imagePoint.left), Math.floor(imagePoint.top),
       imagePoint.width(), imagePoint.height()
     ]

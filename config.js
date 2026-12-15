@@ -89,6 +89,7 @@ let default_config = {
   rain_start_content: '再来一次|立即开启',
   rain_end_content: '^(今日累计获取|能量拯救日榜)$',
   send_chance_to_friend: '',
+  invite_friend_name: '',
   timeout_rain_find_friend: 3000,
   rain_click_top: 450,
   rain_click_gap: null,

@@ -12,6 +12,7 @@
  *    判断是否为特殊任务（SPECIAL_TASKS），走对应分支；否则走普通任务分支
  *    特殊任务按 waitTime 等待，普通任务按同行关键词等待（默认2s，长等待15s）
  *    特殊任务 clickTarget 分支：控件优先识别，OCR 兜底
+ *    特殊任务 inviteHelp 分支：每天仅执行一次（每日存储判断），点击前跳过已完成
  *    任务完成后类似 waitForTaskComplete：先检测当前包，不在支付宝则切入，再先检测后back
  *    失败则重新进入蚂蚁森林-领奖励-继续执行任务
  * 5. 主循环：无任务可执行时滑动屏幕继续查找，直到命中 PAGE_END_KEYWORDS（包含匹配）或滑动达上限（maxScrolls）退出
@@ -382,11 +383,12 @@ const SPECIAL_TASKS = [
   { keywords: ['芝麻树', '兑绿植', '逛一逛芝麻树兑绿植'], waitTime: 15000, action: 'scroll', scrollTimes: 10 },
   { keywords: ['随机', '一键', '随机好友', '一键浇水', '给随机好友一键浇水'], waitTime: 0, action: 'clickTarget', clickTarget: '送给TA' },
   { keywords: ['好礼', '十周年', '惊喜好礼', '浇水得十周年惊喜好礼'], waitTime: 0, action: 'clickTarget', clickTarget: '开始浇水' },
-  { keywords: ['书旗', '看书', '追剧', '去书旗看书追剧'], waitTime: 15000, action: 'clickTarget', clickTarget: '书旗|APP' }
+  { keywords: ['书旗', '看书', '追剧', '去书旗看书追剧'], waitTime: 15000, action: 'clickTarget', clickTarget: '书旗|APP' },
+  { keywords: ['邀请', '助力', '邀请1位好友助力'], waitTime: 0, action: 'inviteHelp' }
 ]
 
 const SKIP_KEYWORDS = [
-  '玩一场', '能量雨', '看病', '保障', '阿福', '荷包', '插件', '移动', '医疗', '到店', '健康问答',
+  '玩一场', '能量雨', '看病', '保障', '阿福', '荷包', '插件', '中国', '移动', '医疗', '到店', '健康问答',
   '玩一场能量雨', '添加1份看病保障', '去蚂蚁阿福健康问答', '添加小荷包能量插件',
   '添加600万医疗保障', '去逛中国移动', '到店支付'
 ]
@@ -399,6 +401,14 @@ const LONG_WAIT_KEYWORDS = [
 ]
 
 const PAGE_END_KEYWORDS = ['践行绿色行为', '换一换', '攻略页', '已完成']
+
+// "邀请1位好友助力"每天仅执行一次：每日存储按日期自动失效，无需设置超时
+const INVITE_HELP_STORAGE = 'inviteHelpCollected'
+
+function isInviteHelpDoneToday () {
+  let info = commonFunction.getTodaysRuntimeStorage(INVITE_HELP_STORAGE)
+  return !!(info && info.collected)
+}
 
 /**
  * 任务标题已无法从控件树读取，改用 OCR 获取文本节点
@@ -585,6 +595,64 @@ function executeSpecialTask (specialTask) {
       automator.gestureUp(Math.round(upStart), Math.round(upStart + upDist), upDuration)
       sleep(1000)
     }
+  } else if (specialTask.action === 'inviteHelp') {
+    let nickname = (config.invite_friend_name || '').trim()
+    if (!nickname) {
+      taskLog('未配置"邀请好友"昵称（收集设置-邀请好友），标记今日已完成并跳过')
+      commonFunction.updateRuntimeStorage(INVITE_HELP_STORAGE, { collected: true })
+      return
+    }
+    taskLog('开始查找邀请好友: ' + nickname)
+    let h = config.device_height
+    let maxScrolls = 10
+    let scrollCount = 0
+    while (true) {
+      let nodes = widgetInspector.detectAllNodesVisible().nodes
+      // 查找昵称，以及同行（y差值低于50）且在屏幕内的"立即邀请|再次邀请"
+      let nameNode = nodes.find(n => n.text && n.bounds && n.text.indexOf(nickname) >= 0)
+      if (nameNode) {
+        let nameY = nameNode.bounds.centerY()
+        let inviteBtn = nodes.find(n => {
+          if (!n.text || !n.bounds) return false
+          if (!/立即邀请|再次邀请/.test(n.text)) return false
+          if (Math.abs(n.bounds.centerY() - nameY) >= 50) return false
+          return n.bounds.top >= 0 && n.bounds.bottom <= h &&
+                 n.bounds.left >= 0 && n.bounds.right <= config.device_width
+        })
+        if (inviteBtn) {
+          taskLog('找到同行"立即邀请|再次邀请"，点击: (' + inviteBtn.bounds.centerX() + ', ' + inviteBtn.bounds.centerY() + ')')
+          automator.click(inviteBtn.bounds.centerX(), inviteBtn.bounds.centerY())
+          sleep(2000)
+          if (findAndClickByTextVisible(/^发送$/)) {
+            taskLog('已点击"发送"，邀请好友完成')
+          } else {
+            taskLog('未找到"发送"按钮')
+          }
+          break
+        }
+      }
+      // "更多好友|去邀请"相当于没有更多了，视为任务完成
+      let endNode = nodes.find(n => n.text && /更多好友|去邀请/.test(n.text))
+      if (endNode) {
+        taskLog('检测到"更多好友|去邀请"，视为任务完成')
+        break
+      }
+      // 当前屏幕没找到，下滑继续查找（与复活能量找"+5g"一致）
+      if (scrollCount >= maxScrolls) {
+        taskLog('下滑已达上限(' + maxScrolls + '次)，未找到可邀请好友，视为任务完成')
+        break
+      }
+      scrollCount++
+      taskLog('未找到可邀请好友，下滑继续查找（第' + scrollCount + '次）')
+      let startY = h * (0.65 + Math.random() * 0.10)
+      let endY = startY - h * (0.15 + Math.random() * 0.10)
+      let duration = 100 + Math.random() * 300
+      automator.gestureDown(Math.round(startY), Math.round(endY), duration)
+      sleep(2000)
+    }
+    // 每天仅执行一次：无论成功失败都标记今日已完成
+    commonFunction.updateRuntimeStorage(INVITE_HELP_STORAGE, { collected: true })
+    taskLog('已标记"邀请1位好友助力"今日完成')
   }
 }
 
@@ -677,6 +745,18 @@ function findAndExecuteExploreTask () {
 
     let specialMatch = findSpecialTaskInSameRow(ocrNodes, centerY)
     let waitTime = getWaitTimeForSameRow(ocrNodes, centerY)
+
+    // "邀请1位好友助力"每天仅执行一次：未配置昵称或今日已完成则跳过该按钮
+    if (specialMatch && specialMatch.task.action === 'inviteHelp') {
+      if (!(config.invite_friend_name || '').trim()) {
+        taskLog('未配置"邀请好友"昵称，跳过"邀请1位好友助力"')
+        continue
+      }
+      if (isInviteHelpDoneToday()) {
+        taskLog('今日已执行过"邀请1位好友助力"，跳过该按钮')
+        continue
+      }
+    }
 
     taskLog('找到探索任务按钮: "' + text + '" 点击: (' + bd.centerX() + ', ' + bd.centerY() + ')')
     automator.click(bd.centerX(), bd.centerY())

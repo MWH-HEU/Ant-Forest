@@ -317,6 +317,8 @@ const CollectConfig = {
         use_one_key_collect: false,
         // 关闭神奇物种收集功能
         disable_magic_species: true,
+        // 邀请好友昵称（"邀请1位好友助力"任务使用）
+        invite_friend_name: '',
       },
       currentInCoolDown: false,
       currentCollected: 0,
@@ -527,6 +529,8 @@ const CollectConfig = {
         <switch-cell title="逛一逛结束是否执行能量雨" v-model="configs.collect_rain_when_stroll" />
         <switch-cell title="是否限制0:30-6:50不可运行" title-style="flex:2;" v-model="configs.limit_runnable_time_range" />
         <switch-cell title="关闭自动执行神奇物种" v-model="configs.disable_magic_species" />
+        <tip-block>配置后"邀请1位好友助力"任务会查找该昵称的好友并邀请，留空则不执行该任务</tip-block>
+        <van-field v-model="configs.invite_friend_name" label="邀请好友" label-width="10em" type="text" placeholder="请输入邀请好友的昵称" input-align="right" />
       </van-cell-group>
     </div>
   `

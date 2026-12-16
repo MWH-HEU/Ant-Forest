@@ -67,6 +67,9 @@ function exitScript () {
 
 runningQueueDispatcher.addRunningTask()
 
+// 本次运行是否已真正点击过"领取并投喂"（点击过后续不再处理）
+let feedDialogClicked = false
+
 // 日志文件（writeLog 为预留调试功能，当前 taskLog 未启用文件写入）
 let _logFile = null
 let _logFilePath = FileUtils.getRealMainScriptPath(true) + '/logs/yutang.log'
@@ -260,15 +263,21 @@ function collectOwnEnergy () {
 
 /**
  * 处理"领取并投喂"弹窗：通过控件查找"领取并投喂"并点击领取投喂，
- * 点击后返回上一页，再点击"神奇鱼塘"重新进入
+ * 点击后返回上一页，再点击"神奇鱼塘"重新进入；本次运行已真正点击过则直接跳过
  */
 function handleFeedDialog () {
+  if (feedDialogClicked) {
+    taskLog('本次运行已点击过"领取并投喂"，跳过处理')
+    return false
+  }
+
   taskLog('处理"领取并投喂"弹窗')
 
   // 等待"领取并投喂"弹窗出现
   widgetUtils.widgetWaiting('领取并投喂', '领取并投喂弹窗', 4000)
 
   if (findAndClickByTextVisible(/领取并投喂/)) {
+    feedDialogClicked = true
     taskLog('已点击"领取并投喂"，返回上一页')
     sleep(2000)
     goBack()
@@ -495,7 +504,8 @@ function handleTaskRewardDialog () {
 function doBrowseTask () {
   taskLog('执行浏览商品任务')
 
-  // 入口先判断"做任务领奖励"弹窗
+  // 先等待2s，再检测"做任务领奖励"弹窗
+  sleep(2000)
   if (handleTaskRewardDialog()) {
     sleep(4000)
     goBack()

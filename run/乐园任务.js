@@ -1,7 +1,7 @@
 /*
  * 自动执行乐园任务
  * 1. enterLimitedBenefitPage进入限时福利页面（打开蚂蚁森林 → 进入乐园 → 进入限时福利）
- * 2. 限时福利页面：循环领取所有能量 → 执行特殊任务 → 循环找玩一玩任务
+ * 2. 限时福利页面：循环领取所有能量 → 循环执行任务（特殊任务优先，普通任务仅限玩一玩）
  * 3. 玩一玩任务完成后退出页面（直接切入支付宝 → 切入失败或不在限时福利页面则重新打开限时福利继续）
  * 4. 特殊任务完成后退出重置（最小化+杀掉支付宝）再重新进入限时福利页面
  */
@@ -173,47 +173,123 @@ function findAndClickByTextVisible (pattern) {
   return false
 }
 
+// ============ 任务流程 ============
+
+const TASK_BUTTONS = ['去完成']
+const TASK_SPECIALS = ['玩任意一款游戏']
+const TASK_SKIP_KEYWORDS = []
+const ROW_TOLERANCE = 100
+let taskFailed = false
+
 /**
- * 查找任务并执行：两遍遍历，先记录描述文字的y值，再匹配按钮文字做同行判断
- * @param {string} descText - 任务描述文字（匹配开头，如"玩一玩"）
- * @param {string} btnText - 按钮文字（完全匹配，如"去完成"）
- * @param {function} taskFn - 执行任务的函数
- * @returns {boolean} 是否找到并执行了任务
+ * 在指定行（±ROW_TOLERANCE px）查找关键词
+ * @returns {string|null} 命中的关键词
  */
-function findAndExecuteTask (descText, btnText, taskFn) {
-  let allNodes = widgetInspector.detectAllNodesVisible().nodes
-  if (!allNodes || allNodes.length === 0) return false
-
-  // 第一遍：记录描述文字的y值
-  let descY = -1
-  for (let i = 0; i < allNodes.length; i++) {
-    let text = allNodes[i].text
-    if (text.indexOf(descText) === 0) {
-      descY = allNodes[i].bounds.centerY()
-      break
-    }
-  }
-  if (descY < 0) {
-    taskLog('未找到任务: "' + descText + '"')
-    return false
-  }
-
-  // 第二遍：匹配按钮文字，同行判断
-  for (let i = 0; i < allNodes.length; i++) {
-    let node = allNodes[i]
-    if (node.text === btnText) {
-      let y = node.bounds.centerY()
-      if (Math.abs(y - descY) < 100) {
-        taskLog('找到任务: "' + descText + '"，对应按钮: ' + btnText)
-        automator.click(node.bounds.centerX(), node.bounds.centerY())
-        sleep(4000)
-        taskFn()
-        return true
+function findKeywordInSameRow (allNodes, centerY, keywords, matchMode) {
+  matchMode = matchMode || 'indexOf'
+  for (let node of allNodes) {
+    let text = node.text
+    if (!text || !node.bounds) continue
+    for (let kw of keywords) {
+      let matched = (matchMode === 'exact') ? (text === kw) : (text.indexOf(kw) >= 0)
+      if (matched && Math.abs(node.bounds.centerY() - centerY) <= ROW_TOLERANCE) {
+        return kw
       }
     }
   }
-  taskLog('找到任务: "' + descText + '"，未找到对应按钮: ' + btnText + '，任务可能已完成')
+  return null
+}
+
+/**
+ * 查找并执行任务：特殊任务优先，普通任务仅限同行带"玩一玩"
+ * @returns {boolean} 是否找到并执行了任务
+ */
+function executeOneTask () {
+  let allNodes = widgetInspector.detectAllNodesVisible().nodes
+  if (!allNodes || allNodes.length === 0) return false
+
+  for (let node of allNodes) {
+    let text = node.text
+    if (!text || !node.bounds) continue
+    if (TASK_BUTTONS.indexOf(text) < 0) continue
+
+    let centerY = node.bounds.centerY()
+
+    // 排除项（当前为空）
+    if (findKeywordInSameRow(allNodes, centerY, TASK_SKIP_KEYWORDS)) continue
+
+    // 特殊任务
+    if (findKeywordInSameRow(allNodes, centerY, TASK_SPECIALS)) {
+      let special = classifySpecialTask(allNodes, centerY)
+      if (!special.matched) {
+        taskLog('特殊任务未识别到时长，跳过')
+        continue
+      }
+      taskLog('找到特殊任务按钮: "' + text + '" 点击: (' + node.bounds.centerX() + ', ' + node.bounds.centerY() + ')，任务时长 ' + special.seconds + 's')
+      automator.click(node.bounds.centerX(), node.bounds.centerY())
+      sleep(10000)
+
+      // 检查"秒玩"/"玩游戏得骰子"/"去游戏领取礼品"，控件优先、OCR兜底；没有则下滑一次再判断，最多 5 次
+      let clicked = false
+      for (let i = 0; i < 5; i++) {
+        clicked = findAndClickByTextVisible(/玩游戏得骰子|去游戏领取礼品/)
+        if (!clicked) clicked = clickByOcr('秒玩|玩游戏得骰子|去游戏领取礼品', 5000)
+        if (clicked) break
+
+        taskLog('未找到"秒玩"/"玩游戏得骰子"/"去游戏领取礼品"，下滑一次（第 ' + (i + 1) + ' 次）')
+        let h = config.device_height
+        // 随机滑动：从65%-75%高度开始，随机下滑15%-25%距离，延时100-400ms随机
+        let startY = h * (0.65 + Math.random() * 0.10)
+        let endY = startY - h * (0.15 + Math.random() * 0.10)
+        let duration = 100 + Math.random() * 300
+        automator.gestureDown(Math.round(startY), Math.round(endY), duration)
+        sleep(2000)
+      }
+      if (!clicked) taskLog('下滑 5 次仍未找到"秒玩"/"玩游戏得骰子"/"去游戏领取礼品"')
+
+      // 等待秒数+5s
+      taskLog('等待 ' + special.seconds + 's 任务，实际等待 ' + (special.seconds + 5) + 's')
+      sleep((special.seconds + 5) * 1000)
+
+      // 退出重置（最小化+杀掉支付宝，不退出脚本），再重新进入限时福利页面
+      taskLog('特殊任务执行完毕，退出重置后重新进入限时福利页面')
+      commonFunction.minimize()
+      sleep(1000)
+      killApps()
+      sleep(1000)
+      enterLimitedBenefitPage()
+      return true
+    }
+
+    // 普通任务：同行必须带"玩一玩"
+    if (!findKeywordInSameRow(allNodes, centerY, ['玩一玩'])) continue
+
+    taskLog('找到玩一玩任务按钮: "' + text + '" 点击: (' + node.bounds.centerX() + ', ' + node.bounds.centerY() + ')')
+    automator.click(node.bounds.centerX(), node.bounds.centerY())
+    sleep(4000)
+    if (!waitForGameComplete()) taskFailed = true
+    return true
+  }
+
+  taskLog('未找到可执行的任务')
   return false
+}
+
+/**
+ * 任务流程：循环领能量 + 执行任务
+ */
+function doTaskPage () {
+  taskLog('开始执行限时福利任务')
+
+  let maxRounds = 30
+  while (maxRounds-- > 0) {
+    claimAllEnergy()
+    if (!executeOneTask()) {
+      taskLog('没有可执行的任务，任务流程结束')
+      break
+    }
+    if (taskFailed) break
+  }
 }
 
 /**
@@ -230,64 +306,6 @@ function classifySpecialTask (allNodes, centerY) {
     if (m) return { matched: true, seconds: parseInt(m[1]) }
   }
   return { matched: false, seconds: 0 }
-}
-
-/**
- * 查找并执行特殊任务（同行匹配 "玩任意一款游戏\d+s"，按钮固定为"去完成"）
- * @returns {boolean} 是否找到并执行了特殊任务
- */
-function findAndExecuteSpecialTask () {
-  let allNodes = widgetInspector.detectAllNodesVisible().nodes
-  if (!allNodes || allNodes.length === 0) return false
-
-  for (let node of allNodes) {
-    if (node.text !== '去完成') continue
-    let bd = node.bounds
-    if (!bd) continue
-    let centerY = bd.centerY()
-
-    // 同行判断：匹配 "玩任意一款游戏\d+s" 才是特殊任务，否则跳过
-    let special = classifySpecialTask(allNodes, centerY)
-    if (!special.matched) continue
-
-    taskLog('找到特殊任务按钮: "去完成" 点击: (' + bd.centerX() + ', ' + bd.centerY() + ')，任务时长 ' + special.seconds + 's')
-    automator.click(bd.centerX(), bd.centerY())
-    sleep(10000)
-
-    // 检查"秒玩"/"玩游戏得骰子"/"去游戏领取礼品"，控件优先、OCR兜底；没有则下滑一次再判断，最多 5 次
-    let clicked = false
-    for (let i = 0; i < 5; i++) {
-      clicked = findAndClickByTextVisible(/玩游戏得骰子|去游戏领取礼品/)
-      if (!clicked) clicked = clickByOcr('秒玩|玩游戏得骰子|去游戏领取礼品', 5000)
-      if (clicked) break
-
-      taskLog('未找到"秒玩"/"玩游戏得骰子"/"去游戏领取礼品"，下滑一次（第 ' + (i + 1) + ' 次）')
-      let h = config.device_height
-      // 随机滑动：从65%-75%高度开始，随机下滑15%-25%距离，延时100-400ms随机
-      let startY = h * (0.65 + Math.random() * 0.10)
-      let endY = startY - h * (0.15 + Math.random() * 0.10)
-      let duration = 100 + Math.random() * 300
-      automator.gestureDown(Math.round(startY), Math.round(endY), duration)
-      sleep(2000)
-    }
-    if (!clicked) taskLog('下滑 5 次仍未找到"秒玩"/"玩游戏得骰子"/"去游戏领取礼品"')
-
-    // 等待秒数+5s
-    taskLog('等待 ' + special.seconds + 's 任务，实际等待 ' + (special.seconds + 5) + 's')
-    sleep((special.seconds + 5) * 1000)
-
-    // 退出重置（最小化+杀掉支付宝，不退出脚本），再重新进入限时福利页面
-    taskLog('特殊任务执行完毕，退出重置后重新进入限时福利页面')
-    commonFunction.minimize()
-    sleep(1000)
-    killApps()
-    sleep(1000)
-    enterLimitedBenefitPage()
-    return true
-  }
-
-  taskLog('未找到可执行的特殊任务')
-  return false
 }
 
 /**
@@ -340,6 +358,7 @@ function isOnLimitedBenefitPage () {
     // 完全匹配"每日签到"或"开10个乐园宝箱"
     if (node.text === '每日签到' || node.text === '开10个乐园宝箱') {
       taskLog('检测到"每日签到/开10个乐园宝箱"，确认在限时福利页面')
+      sleep(2000)
       return true
     }
   }
@@ -412,16 +431,15 @@ function claimAllEnergy () {
 
 /**
  * 等待玩一玩任务完成
- * 1. 每10秒检查一次"已完成"（最多36次）
+ * 1. 每轮等待"已完成"最多10秒（最多36次）
  * 2. 退出玩一玩页面：直接切入支付宝 → 切入失败或不在限时福利页面则重新打开限时福利页面
  * @returns {boolean} 是否成功回到限时福利页面
  */
 function waitForGameComplete () {
-  taskLog('进入玩一玩页面，每10秒检查一次任务状态')
+  taskLog('进入玩一玩页面，等待"已完成"状态，最多检查36次')
 
   let maxChecks = 36
   for (let check = 0; check < maxChecks; check++) {
-    sleep(10000)
     let completed = widgetUtils.widgetGetOne('已完成', 10000)
     if (completed) {
       taskLog('检测到已完成')
@@ -474,28 +492,8 @@ function main () {
     exitScript()
   }
 
-  // 2. 限时福利页面：先领所有能量，然后执行特殊任务，再循环做玩一玩任务
-  taskLog('开始执行限时福利任务')
-
-  // 先领能量
-  claimAllEnergy()
-
-  // 先执行特殊任务
-  while (findAndExecuteSpecialTask()) {
-    claimAllEnergy()
-  }
-
-  // 循环找玩一玩任务
-  let taskFailed = false
-  while (findAndExecuteTask('玩一玩', '去完成', function () {
-    let result = waitForGameComplete()
-    if (!result) taskFailed = true
-    return result
-  })) {
-    // 每次完成任务后先领能量
-    claimAllEnergy()
-    if (taskFailed) break
-  }
+  // 2. 限时福利页面：循环领能量 + 执行任务
+  doTaskPage()
 
   // 3. 任务完成
   if (taskFailed) {

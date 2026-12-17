@@ -57,7 +57,7 @@ const FLOATY_Y_OFFSET = 80
 // 顺序即为执行顺序。窗口为 01:00 - 06:55（07:00 后的任务不纳入）。
 // ============================================================
 const NIGHT_TASK_LIST = [
-  { name: '真爱合种', count: 1, timeoutMinutes: 5 },
+  { name: '真爱合种', count: 2, timeoutMinutes: 5 },
   { name: '能量雨兑换', count: 1, timeoutMinutes: 5 },
   { name: '能量雨', count: 1, timeoutMinutes: 5 },
   { name: '赚能量', count: 1, timeoutMinutes: 5 },

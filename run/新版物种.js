@@ -432,8 +432,8 @@ function clickExchangeCardByMaxNumber (onlyBelowTop) {
     if (n.bounds.centerY() <= minY) continue
     let cx = n.bounds.centerX()
     let cy = n.bounds.centerY()
-    // 过滤中心点已超出屏幕的节点（半露出卡片点击会报“点击区域超出屏幕外”）
-    if (cx <= 0 || cy <= 0 || cx >= config.device_width || cy >= config.device_height) {
+    // 过滤中心点位于屏幕上下边缘的节点（半露出卡片点击会报“点击区域超出屏幕外”）
+    if (cx <= 0 || cy <= config.device_height * 0.05 || cx >= config.device_width || cy >= config.device_height * 0.95) {
       if (n.text.match(/^\d+$/)) {
         taskLog('跳过超出屏幕的节点"' + n.text + '": (' + cx + ', ' + cy + ')')
       }

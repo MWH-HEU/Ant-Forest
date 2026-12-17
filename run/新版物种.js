@@ -961,7 +961,35 @@ function executeOneTask () {
   return false
 }
 
-// 使用道具：点击"我的道具"，循环使用直到没有"使用"
+// 查找并点击"使用"按钮，跳过同行（±100px）存在"万能卡道具"文本的使用
+function findAndClickUseExcludingUniversalCard () {
+  let nodes = widgetInspector.detectAllNodesVisible().nodes
+  for (let n of nodes) {
+    if (!n.text || !n.bounds || !/^使用$/.test(n.text)) continue
+    let y = n.bounds.centerY()
+
+    // 同行是否存在"万能卡道具"（|deltaY| < 100）
+    let isUniversal = false
+    for (let m of nodes) {
+      if (m.text && /万能卡道具/.test(m.text) && m.bounds &&
+          Math.abs(m.bounds.centerY() - y) < 100) {
+        isUniversal = true
+        break
+      }
+    }
+    if (isUniversal) {
+      taskLog('跳过"万能卡道具"同行的"使用"')
+      continue
+    }
+
+    taskLog('点击"使用": (' + n.bounds.centerX() + ', ' + y + ')')
+    automator.click(n.bounds.centerX(), n.bounds.centerY())
+    return true
+  }
+  return false
+}
+
+// 使用道具：点击"我的道具"，循环使用直到没有"使用"（跳过万能卡道具同行的使用）
 function useAllItems () {
   taskLog('=== 使用道具 ===')
 
@@ -971,15 +999,10 @@ function useAllItems () {
   }
   sleep(4000)
 
-  if (!hasTextVisible(/^使用$/)) {
-    taskLog('没有可使用的道具，结束')
-    return true
-  }
-
   let maxRounds = 20
   while (maxRounds-- > 0) {
-    if (!findAndClickByTextVisible(/^使用$/)) {
-      taskLog('没有"使用"按钮，道具使用结束')
+    if (!findAndClickUseExcludingUniversalCard()) {
+      taskLog('没有可用的"使用"按钮（或仅剩万能卡），道具使用结束')
       break
     }
     sleep(2000)

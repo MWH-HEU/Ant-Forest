@@ -811,7 +811,7 @@ function useAllFishTimes () {
   return true
 }
 
-// 关闭"被赞反馈"：存在完全匹配且可点击的"关闭被赞反馈"则点击，返回是否点击
+// 关闭"被赞反馈"：存在完全匹配且可点击的"关闭被赞反馈"则点击；没找到则OCR识别"开心"/"收下"点击
 function closeLikeFeedback () {
   let nodes = widgetInspector.detectAllNodesVisible().nodes
   for (let node of nodes) {
@@ -823,8 +823,8 @@ function closeLikeFeedback () {
     sleep(2000)
     return true
   }
-  taskLog('未找到可点击的"关闭被赞反馈"')
-  return false
+  taskLog('未找到可点击的"关闭被赞反馈"，OCR识别"开心"/"收下"')
+  return clickByOcr('开心|收下', 5000)
 }
 
 // 处理每天第一次进入摸鱼界面赠送两次摸鱼机会且自动摸鱼的情况：

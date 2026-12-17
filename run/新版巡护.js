@@ -639,6 +639,7 @@ function findAndExecuteExploreTask () {
     if (specialTask) {
       taskLog('走特殊任务分支: ' + specialTask.keyword)
       if (specialTask.action === 'clickTarget' && specialTask.clickTarget) {
+        sleep(4000)
         if (findAndClickByTextVisible(new RegExp(specialTask.clickTarget))) {
           taskLog('已点击"' + specialTask.clickTarget + '"')
         } else {

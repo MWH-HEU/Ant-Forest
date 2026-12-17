@@ -251,9 +251,9 @@ function isOnFishPage () {
 }
 
 // 判断是否在任务界面（全部文本都检测到才算成功，支持通配符；完全匹配用 ^xxx$）
-// 匹配文本："奖励"(完全) "赠送每日摸鱼次数"(非完全) "去完成"或"已完成"(完全，必须存在一个)
+// 匹配文本："奖励"(完全) "赠送每日摸鱼次数"(非完全) "去完成"/"已完成"/"已领奖"(完全，必须存在一个)
 function isOnTaskPage () {
-  let texts = ['^奖励$', '赠送每日摸鱼次数', '^(去完成|已完成)$']
+  let texts = ['^奖励$', '赠送每日摸鱼次数', '^(去完成|已完成|已领奖)$']
   for (let i = 0; i < texts.length; i++) {
     let result = widgetUtils.widgetWaiting(texts[i], texts[i], 3000)
     if (!result) {

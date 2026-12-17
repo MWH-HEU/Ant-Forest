@@ -1,11 +1,12 @@
 /*
  * @Description: 测试小工具 - 悬浮窗工具
- * 按钮：测试控件、关闭弹窗、页面信息、切入支付宝
+ * 按钮：测试控件、关系树、上滑、下滑、页面信息、切入支付宝
  * 测试控件：调用 lib/WidgetInspector.js 的检测方法（仅可见区域）
- * 关系树：输出当前页面控件关系树（按方法分类）
- * 关闭弹窗：使用森林集市中的checkDialogAndClose函数
+ * 关系树：输出当前页面控件关系树（按方法分类）到 tree.log
+ * 上滑：执行一次 gestureUp
+ * 下滑：执行一次 gestureDown
  * 切入支付宝：recents()点卡片，失败则 launchPackage fallback
- * 日志文件：button.log
+ * 日志文件：button.log（关系树写入 tree.log）
  */
 let { config, storage_name: _storage_name } = require('../config.js')(runtime, global)
 let args = config.parseExecArgv()
@@ -29,18 +30,19 @@ if (!commonFunction.ensureAccessibilityEnabled()) {
 config.show_debug_log = true
 commonFunction.autoSetUpBangOffset(true)
 
-// ============ 文件日志 (button.log) ============
+// ============ 文件日志 (button.log / 关系树 tree.log) ============
 let _logFile = null
 let _logFilePath = FileUtils.getRealMainScriptPath(true) + '/logs/button.log'
+let _treeLogPath = FileUtils.getRealMainScriptPath(true) + '/logs/tree.log'
 
 // 以覆盖模式打开日志文件
-function openLogFile () {
+function openLogFile (filePath) {
   try {
     if (_logFile) {
       _logFile.close()
     }
   } catch (e) {}
-  _logFile = open(_logFilePath, 'w')
+  _logFile = open(filePath || _logFilePath, 'w')
 }
 
 function writeLog (msg) {
@@ -72,32 +74,6 @@ function killApps () {
   }
 }
 
-// ============ 关闭弹窗（来自森林集市checkDialogAndClose） ============
-
-function checkDialogAndClose () {
-  // 不写入日志文件
-  taskLog('检查是否存在关闭弹窗按钮')
-  let targetCloseBtn = selector().filter(node => {
-    if (!node || !node.bounds()) {
-      return false
-    }
-    let bd = node.bounds()
-    let rate = bd.width() / bd.height()
-    let centerX = bd.centerX()
-    let centerY = bd.centerY()
-    return rate >= 0.9 && rate <= 1.1 && Math.abs(centerX - config.device_width / 2) < 10 && centerY > config.device_height / 2
-  }).findOne(1000)
-  if (targetCloseBtn) {
-    let bd = targetCloseBtn.bounds()
-    let msg = '找到关闭弹窗按钮, 位置: (' + bd.centerX() + ',' + bd.centerY() + ') bounds=(' + bd.left + ',' + bd.top + ',' + bd.right + ',' + bd.bottom + ')'
-    taskLog(msg)
-    automator.clickCenter(targetCloseBtn)
-    sleep(1000)
-  } else {
-    taskLog('未找到关闭弹窗按钮')
-  }
-}
-
 // ============ 切入支付宝（调用公共函数库 SwitchToApp） ============
 
 let SwitchToApp = require('../lib/SwitchToApp.js')(runtime, global)
@@ -109,7 +85,7 @@ let FloatyButtonSimple = require('../lib/FloatyButtonSimple.js')
 // 悬浮窗移到屏幕左侧边缘，只露一点边缘方便重新点击
 function moveFloatyToEdge () {
   ui.post(() => {
-    floatyBtnInstance.window.setPosition(-90, config.device_height * 0.65)
+    floatyBtnInstance.window.setPosition(-90, config.device_height * 0.45)
   })
 }
 
@@ -145,8 +121,8 @@ let btns = [
       // 先移走悬浮窗，避免遮挡
       moveFloatyToEdge()
 
-      // 重新打开日志文件，覆盖旧内容
-      openLogFile()
+      // 重新打开日志文件，覆盖旧内容（关系树写入 tree.log）
+      openLogFile(_treeLogPath)
 
       taskLog('====== 关系树 开始 ======')
       taskLog('设备分辨率: ' + config.device_width + 'x' + config.device_height)
@@ -156,11 +132,29 @@ let btns = [
   },
 
   {
-    id: 'closeDialog',
-    text: '关闭弹窗',
+    id: 'gestureUp',
+    text: '上滑',
     onClick: function () {
       moveFloatyToEdge()
-      checkDialogAndClose()
+      let h = config.device_height
+      let upStart = (0.30 + Math.random() * 0.10) * h
+      let upDist = (0.20 + Math.random() * 0.10) * h
+      let upDuration = 100 + Math.random() * 300
+      automator.gestureUp(Math.round(upStart), Math.round(upStart + upDist), upDuration)
+    }
+  },
+
+  {
+    id: 'gestureDown',
+    text: '下滑',
+    onClick: function () {
+      moveFloatyToEdge()
+      let h = config.device_height
+      let startY = h * (0.65 + Math.random() * 0.10)
+      let endY = startY - h * (0.15 + Math.random() * 0.10)
+      let duration = 100 + Math.random() * 300
+      automator.gestureDown(Math.round(startY), Math.round(endY), duration)
+      sleep(2000)
     }
   },
 
@@ -211,6 +205,11 @@ let floatyBtnInstance = new FloatyButtonSimple('test-tool', btns, (btns) => {
   </horizontal>`
 }, function () {
   exitAndClean()
+})
+
+// 启动后按钮悬浮窗初始位置往上移动20%，避免靠近底部无法点击
+ui.run(function () {
+  floatyBtnInstance.window.setPosition(config.device_width * 0.1, config.device_height * 0.3)
 })
 
 // 音量上键退出

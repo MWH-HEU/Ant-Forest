@@ -10,10 +10,11 @@
  *        找到后取第一个，进入好友森林复活
  *     2. 进入好友森林后无论复活成功失败，goBack返回，检查是否在总榜（只检查"排行榜"），在则直接继续下一轮；不在则重新进入蚂蚁森林进总榜
  *     3. 今日剩余次数用完则退出（解析不到剩余次数时按复活6次兜底）
+ *   兜底：整个主循环结束仍不足6次时，重进蚂蚁森林再执行一遍主循环（只重跑一次）
  *
  * 控件查找：findAndClickByTextVisible（WidgetInspector.detectAllNodesVisible）
  * +5g查找：findOrangeMarkers（优先模板图片匹配 rebirth_5g.data，失败回退findColor找按钮内第一个橙色点，再从右下(x+1,y+1)找相邻点算中心）
- * 帮TA复活能量：clickReviveEnergy（OCR模糊匹配"复活/能量/立得"，限制屏幕上半部）
+ * 帮TA复活能量：clickReviveEnergy（OCR模糊匹配"复活/帮TA/立得"，限制屏幕上半部）
  * 总榜确认：checkInEnergyRank（widgetWaiting逐个检查"排行榜/日榜/周榜/总榜/总能量榜"，每个等5s）
  * 剩余次数：主循环内扫描可见控件文本，非贪婪匹配"今日剩余N次"赋值remainCount，确认发送后减1；解析不到时按revivedCount>=6兜底
  *
@@ -34,6 +35,11 @@ let localOcrUtil = require('../lib/LocalOcrUtil.js')
 let killProcessUtil = require('../lib/KillProcessUtil.js')
 let widgetInspector = require('../lib/WidgetInspector.js')(runtime, global)
 let OpenCvUtil = require('../lib/OpenCvUtil.js')
+
+// 复活能量主循环状态（reviveLoop 和 main 共用）
+let revivedCount = 0
+let remainCount = -1
+let roundCount = 0
 
 function killApps () {
   try {
@@ -517,51 +523,11 @@ function collectOwnEnergy() {
 
 // ============ 主流程 ============
 
-function main() {
-  infoLog('复活能量脚本启动', true)
-
-  threads.start(function () {
-    events.observeKey()
-    events.on("key_down", function (keyCode, event) {
-      if (keyCode === 24) {
-        toastLog('用户按音量上键，退出脚本')
-        killApps()
-        runningQueueDispatcher.removeRunningTask()
-        exit()
-      }
-    })
-  })
-
-  taskLog('====== 开始复活能量流程 ======')
-
-  let revivedCount = 0
-  let remainCount = -1
-  let roundCount = 0
-
-  // 首次进入：进入蚂蚁森林 → 收取自己的能量 → 进入总能量榜（进入蚂蚁森林失败再试一次；进榜失败重进蚂蚁森林重试一次，仍失败则退出）
-  if (!enterAntForest()) {
-    taskLog('首次进入蚂蚁森林失败，再试一次')
-    if (!enterAntForest()) {
-      errorInfo('再次进入蚂蚁森林失败，结束脚本')
-      exitScript()
-    }
-  }
-  collectOwnEnergy()
-  sleep(2000)
-  if (!enterEnergyRankFirstTime()) {
-    taskLog('首次进入总能量榜失败，重进蚂蚁森林再试一次')
-    // 直接重新进入蚂蚁森林
-    if (!enterAntForest()) {
-      errorInfo('重新进入蚂蚁森林失败，结束脚本')
-      exitScript()
-    }
-    // 再次尝试进入总能量榜，仍失败则退出
-    if (!enterEnergyRankFirstTime()) {
-      errorInfo('再次进入总能量榜失败，结束脚本')
-      exitScript()
-    }
-  }
-
+/**
+ * 复活能量主循环：反复（找+5g → 进好友森林 → 复活 → 返回总榜），直到某个退出条件满足
+ * 依赖模块级 revivedCount / remainCount / roundCount
+ */
+function reviveLoop () {
   while (true) {
     roundCount++
     taskLog('第' + roundCount + '轮（已复活' + revivedCount + '次)')
@@ -663,6 +629,61 @@ function main() {
       continue
     } else {
       warnInfo('进入好友森林失败')
+    }
+  }
+}
+
+function main() {
+  infoLog('复活能量脚本启动', true)
+
+  threads.start(function () {
+    events.observeKey()
+    events.on("key_down", function (keyCode, event) {
+      if (keyCode === 24) {
+        toastLog('用户按音量上键，退出脚本')
+        killApps()
+        runningQueueDispatcher.removeRunningTask()
+        exit()
+      }
+    })
+  })
+
+  taskLog('====== 开始复活能量流程 ======')
+
+  // 首次进入：进入蚂蚁森林 → 收取自己的能量 → 进入总能量榜（进入蚂蚁森林失败再试一次；进榜失败重进蚂蚁森林重试一次，仍失败则退出）
+  if (!enterAntForest()) {
+    taskLog('首次进入蚂蚁森林失败，再试一次')
+    if (!enterAntForest()) {
+      errorInfo('再次进入蚂蚁森林失败，结束脚本')
+      exitScript()
+    }
+  }
+  collectOwnEnergy()
+  sleep(2000)
+  if (!enterEnergyRankFirstTime()) {
+    taskLog('首次进入总能量榜失败，重进蚂蚁森林再试一次')
+    // 直接重新进入蚂蚁森林
+    if (!enterAntForest()) {
+      errorInfo('重新进入蚂蚁森林失败，结束脚本')
+      exitScript()
+    }
+    // 再次尝试进入总能量榜，仍失败则退出
+    if (!enterEnergyRankFirstTime()) {
+      errorInfo('再次进入总能量榜失败，结束脚本')
+      exitScript()
+    }
+  }
+
+  // 主流程运行一遍
+  reviveLoop()
+
+  // 兜底：整个主循环结束仍不足6次（可能有漏掉的），重进蚂蚁森林再跑一遍（只跑一次）
+  if (revivedCount < 6) {
+    taskLog('主循环结束，已复活' + revivedCount + '次(不足6次)，重进蚂蚁森林再试一次')
+    if (enterAntForest() && enterEnergyRankFirstTime()) {
+      reviveLoop()
+    } else {
+      errorInfo('重新进入蚂蚁森林或进入总能量榜失败，结束脚本')
     }
   }
   taskLog('流程结束，共复活' + revivedCount + '次')

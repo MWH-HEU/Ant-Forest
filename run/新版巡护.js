@@ -108,8 +108,9 @@ function sleepIfNeeded (time) {
 }
 
 // 遍历可见区域内的控件，用正则 pattern 匹配文本，匹配到第一个符合条件的节点即点击并返回 true；未匹配到返回 false
-function findAndClickByTextVisible (pattern) {
-  let result = widgetInspector.detectAllNodesVisible()
+// nodes 可选：传入已扫描的节点数组时直接使用，不重新扫描
+function findAndClickByTextVisible (pattern, nodes) {
+  let result = nodes ? { nodes: nodes } : widgetInspector.detectAllNodesVisible()
   for (let node of result.nodes) {
     if (pattern.test(node.text)) {
       let bd = node.bounds
@@ -639,8 +640,12 @@ function findAndExecuteExploreTask () {
     if (specialTask) {
       taskLog('走特殊任务分支: ' + specialTask.keyword)
       if (specialTask.action === 'clickTarget' && specialTask.clickTarget) {
+        // 页面存在 bug：第一次点击"去兑换"后弹窗出现但"立即兑换"文本节点不存在，需再点一次"去兑换"
+        findAndClickByTextVisible(new RegExp(specialTask.keyword))
         sleep(4000)
-        if (findAndClickByTextVisible(new RegExp(specialTask.clickTarget))) {
+        // 弹窗是点击"去兑换"后才出现的，重新遍历一次控件后再查找
+        let popupResult = widgetInspector.detectAllNodesVisible()
+        if (findAndClickByTextVisible(new RegExp(specialTask.clickTarget), popupResult.nodes)) {
           taskLog('已点击"' + specialTask.clickTarget + '"')
         } else {
           taskLog('未找到"' + specialTask.clickTarget + '"')

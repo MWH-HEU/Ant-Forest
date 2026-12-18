@@ -405,6 +405,9 @@ const PAGE_END_KEYWORDS = ['践行绿色行为', '换一换', '攻略页', '已�
 // "邀请1位好友助力"每天仅执行一次：每日存储按日期自动失效，无需设置超时
 const INVITE_HELP_STORAGE = 'inviteHelpCollected'
 
+// 本次运行是否已尝试过"邀请1位好友助力"（未成功时不标记完成，避免同一次运行内反复点击）
+let inviteHelpTried = false
+
 function isInviteHelpDoneToday () {
   let info = commonFunction.getTodaysRuntimeStorage(INVITE_HELP_STORAGE)
   return !!(info && info.collected)
@@ -596,16 +599,17 @@ function executeSpecialTask (specialTask) {
       sleep(1000)
     }
   } else if (specialTask.action === 'inviteHelp') {
+    inviteHelpTried = true
     let nickname = (config.invite_friend_name || '').trim()
     if (!nickname) {
-      taskLog('未配置"邀请好友"昵称（收集设置-邀请好友），标记今日已完成并跳过')
-      commonFunction.updateRuntimeStorage(INVITE_HELP_STORAGE, { collected: true })
+      taskLog('未配置"邀请好友"昵称（收集设置-邀请好友），跳过邀请任务')
       return
     }
     taskLog('开始查找邀请好友: ' + nickname)
     let h = config.device_height
     let maxScrolls = 10
     let scrollCount = 0
+    let invited = false   // 只有成功点击"立即邀请|再次邀请"才标记今日完成
     while (true) {
       let nodes = widgetInspector.detectAllNodesVisible().nodes
       // 查找昵称，以及同行（y差值低于50）且在屏幕内的"立即邀请|再次邀请"
@@ -622,6 +626,7 @@ function executeSpecialTask (specialTask) {
         if (inviteBtn) {
           taskLog('找到同行"立即邀请|再次邀请"，点击: (' + inviteBtn.bounds.centerX() + ', ' + inviteBtn.bounds.centerY() + ')')
           automator.click(inviteBtn.bounds.centerX(), inviteBtn.bounds.centerY())
+          invited = true
           sleep(2000)
           if (findAndClickByTextVisible(/^发送$/)) {
             taskLog('已点击"发送"，邀请好友完成')
@@ -631,7 +636,7 @@ function executeSpecialTask (specialTask) {
           break
         }
       }
-      // "更多好友|去邀请"相当于没有更多了，视为任务完成
+      // "更多好友|去邀请"相当于没有更多了（未找到可邀请好友，不标记完成）
       let endNode = nodes.find(n => {
         if (!n.text || !n.bounds) return false
         if (!/更多好友|去邀请/.test(n.text)) return false
@@ -639,12 +644,12 @@ function executeSpecialTask (specialTask) {
                n.bounds.left >= 0 && n.bounds.right <= config.device_width
       })
       if (endNode) {
-        taskLog('检测到"更多好友|去邀请"，视为任务完成')
+        taskLog('检测到"更多好友|去邀请"，未找到可邀请好友，不标记完成')
         break
       }
       // 当前屏幕没找到，下滑继续查找（与复活能量找"+5g"一致）
       if (scrollCount >= maxScrolls) {
-        taskLog('下滑已达上限(' + maxScrolls + '次)，未找到可邀请好友，视为任务完成')
+        taskLog('下滑已达上限(' + maxScrolls + '次)，未找到可邀请好友，不标记完成')
         break
       }
       scrollCount++
@@ -655,9 +660,13 @@ function executeSpecialTask (specialTask) {
       automator.gestureDown(Math.round(startY), Math.round(endY), duration)
       sleep(2000)
     }
-    // 每天仅执行一次：无论成功失败都标记今日已完成
-    commonFunction.updateRuntimeStorage(INVITE_HELP_STORAGE, { collected: true })
-    taskLog('已标记"邀请1位好友助力"今日完成')
+    // 只有成功点击"立即邀请|再次邀请"才标记今日已完成，失败不标记（下次运行可重试）
+    if (invited) {
+      commonFunction.updateRuntimeStorage(INVITE_HELP_STORAGE, { collected: true })
+      taskLog('已标记"邀请1位好友助力"今日完成')
+    } else {
+      taskLog('未成功点击"立即邀请|再次邀请"，不标记今日完成')
+    }
   }
 }
 
@@ -751,7 +760,7 @@ function findAndExecuteExploreTask () {
     let specialMatch = findSpecialTaskInSameRow(ocrNodes, centerY)
     let waitTime = getWaitTimeForSameRow(ocrNodes, centerY)
 
-    // "邀请1位好友助力"每天仅执行一次：未配置昵称或今日已完成则跳过该按钮
+    // "邀请1位好友助力"每天仅执行一次：未配置昵称、今日已完成或本次运行已尝试过则跳过该按钮
     if (specialMatch && specialMatch.task.action === 'inviteHelp') {
       if (!(config.invite_friend_name || '').trim()) {
         taskLog('未配置"邀请好友"昵称，跳过"邀请1位好友助力"')
@@ -759,6 +768,10 @@ function findAndExecuteExploreTask () {
       }
       if (isInviteHelpDoneToday()) {
         taskLog('今日已执行过"邀请1位好友助力"，跳过该按钮')
+        continue
+      }
+      if (inviteHelpTried) {
+        taskLog('本次运行已尝试过"邀请1位好友助力"，跳过该按钮')
         continue
       }
     }

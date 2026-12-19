@@ -1377,8 +1377,14 @@ function Ant_forest () {
     let targetTime = new Date(now + 60000 * countdown)
     // 对时间取整，07:03:30 => 07:03:00
     targetTime = new Date(targetTime.getTime() - targetTime.getTime() % 60000)
-    let newCountdown = (targetTime - now) / 60000
-    debugInfo(['重新计算倒计时：{}', newCountdown])
+    // 扣除启动弹窗的倒计时（仅实际会弹窗时）以及 5 秒固定余量
+    let deductMillis = 5000
+    let delayStartTime = parseInt(_config.delayStartTime) || 0
+    if (delayStartTime > 0 && !_commonFunctions.peekDismissReason()) {
+      deductMillis += delayStartTime * 1000
+    }
+    let newCountdown = (targetTime - now - deductMillis) / 60000
+    debugInfo(['重新计算倒计时：{} 扣除启动耗时：[{}]秒', newCountdown, deductMillis / 1000])
     return newCountdown > 0 ? newCountdown : 0
   }
 

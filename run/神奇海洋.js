@@ -21,6 +21,7 @@ let commonFunction = singletonRequire('CommonFunction')
 let widgetUtils = singletonRequire('WidgetUtils')
 let FloatyInstance = singletonRequire('FloatyUtil')
 let LogFloaty = singletonRequire('LogFloaty')
+let WarningFloaty = singletonRequire('WarningFloaty')
 let runningQueueDispatcher = singletonRequire('RunningQueueDispatcher')
 let localOcrUtil = require('../lib/LocalOcrUtil.js')
 let OpenCvUtil = require('../lib/OpenCvUtil.js')
@@ -35,7 +36,18 @@ runningQueueDispatcher.addRunningTask()
 
 let SCALE_RATE = config.scaleRate
 let cvt = (v) => parseInt(v * SCALE_RATE)
-config.sea_ball_region = config.sea_ball_region || [cvt(860), cvt(1350), cvt(140), cvt(160)]
+config.sea_ball_region = config.sea_ball_region || [cvt(860), Math.round(config.device_height * 0.55), cvt(140), cvt(160)]
+
+// 显示垃圾球识别区域框（仅在收集垃圾过程中显示）
+function showTrashRegion () {
+  WarningFloaty.clearAll('sea_ball_region')
+  WarningFloaty.addRectangle('垃圾球区域', config.sea_ball_region, '#00ff00', 'sea_ball_region')
+}
+
+// 隐藏垃圾球识别区域框
+function hideTrashRegion () {
+  WarningFloaty.clearAll('sea_ball_region')
+}
 
 // 调试日志（悬浮窗显示）
 function taskLog (msg) {
@@ -253,9 +265,9 @@ function isOnRewardPage () {
 }
 
 // 判断是否在好友的神奇海洋界面（全部文本都检测到才算成功）
-// 匹配文本："蚂蚁森林.*神奇海洋"(非完全) ".*的神奇海洋"(非完全)
+// 匹配文本："更多" "返回" ".*的神奇海洋"
 function isOnFriendPage () {
-  let texts = ['蚂蚁森林.*神奇海洋', '.*的神奇海洋']
+  let texts = ['更多', '返回', '.*的神奇海洋']
   for (let i = 0; i < texts.length; i++) {
     let result = widgetUtils.widgetWaiting(texts[i], texts[i], 3000)
     if (!result) {
@@ -469,9 +481,22 @@ function doFindTrashs (screen) {
 const MAX_SELF_TRASH_COLLECT = 8
 
 /**
+ * 收集自己的垃圾（显示垃圾球区域框和悬浮窗，结束后隐藏）
+ */
+function collectSelfTrash () {
+  showTrashRegion()
+  try {
+    collectSelfTrashInner(0)
+  } finally {
+    hideTrashRegion()
+    FloatyInstance.hide()
+  }
+}
+
+/**
  * 收集自己的垃圾（count为已收集次数，最多 MAX_SELF_TRASH_COLLECT 次）
  */
-function collectSelfTrash (count) {
+function collectSelfTrashInner (count) {
   count = count || 0
   if (count >= MAX_SELF_TRASH_COLLECT) {
     taskLog('已收集垃圾 ' + count + ' 次，达到上限，停止收集')
@@ -533,7 +558,7 @@ function collectSelfTrash (count) {
       clickPoint(collect.bounds().centerX(), collect.bounds().centerY())
       // 递归继续找，计数+1（最多 MAX_SELF_TRASH_COLLECT 次）
       sleep(2000)
-      collectSelfTrash(count + 1)
+      collectSelfTrashInner(count + 1)
     }
   } else {
     FloatyInstance.setFloatyText('未找到垃圾球')
@@ -546,8 +571,19 @@ function collectSelfTrash (count) {
  * 收集一次垃圾（用于"帮好友清理垃圾"，只收集一次不递归）
  */
 function collectFriendTrashOnce () {
+  showTrashRegion()
+  try {
+    collectFriendTrashOnceInner()
+  } finally {
+    hideTrashRegion()
+    FloatyInstance.hide()
+  }
+}
+
+function collectFriendTrashOnceInner () {
   taskLog('开始收集垃圾（仅一次）')
-  sleep(4000)
+  FloatyInstance.setFloatyInfo({ x: config.device_width / 2, y: config.device_height / 2 }, '找垃圾球中...')
+  sleep(2000)
 
   let screen = commonFunction.checkCaptureScreenPermission()
   if (!screen) {
@@ -558,26 +594,49 @@ function collectFriendTrashOnce () {
   let findBalls = doFindTrashs(screen)
   taskLog('找到的球：' + JSON.stringify(findBalls))
 
+  // 过滤垃圾球
+  if (YoloDetectionUtil.enabled) {
+    findBalls = findBalls.filter(ball => ball.label == 'sea_garbage')
+  }
+
   if (findBalls && findBalls.length > 0) {
+    YoloTrainHelper.saveImage(screen, '有垃圾球', 'sea_ball', config.sea_ball_train_save_data)
+    screen.recycle()
+
     let ball = findBalls[0]
+    FloatyInstance.setFloatyInfo({ x: ball.x, y: ball.y }, '找到了垃圾')
+    sleep(1000)
+
     if (!YoloDetectionUtil.enabled) {
       let clickPos = { x: ball.x - ball.radius * 1.5, y: ball.y + ball.radius * 1.5 }
+      FloatyInstance.setFloatyInfo(clickPos, '点击位置')
+      sleep(2000)
       clickPoint(clickPos.x, clickPos.y)
     } else {
+      FloatyInstance.setFloatyInfo({ x: ball.centerX, y: ball.centerY }, '点击位置')
       clickPoint(ball.centerX, ball.centerY)
     }
     sleep(2000)
 
-    // 处理弹窗：收下|回到我的海洋|清理掉
-    let collect = widgetUtils.widgetGetOne('.*(收下|回到我的海洋|清理掉|.*不.*了.*).*', 3000)
+    // 先清理一次"欢迎伙伴回家"或"迎回海洋伙伴"弹窗
+    let welcome = widgetUtils.widgetGetOne(/^(欢迎伙伴回家|迎回海洋伙伴)$/, 3000)
+    if (welcome) {
+      taskLog('检测到"欢迎伙伴回家"或"迎回海洋伙伴"弹窗')
+      clickPoint(welcome.bounds().centerX(), welcome.bounds().centerY())
+      sleep(2000)
+    }
+
+    // 处理弹窗：收下|返回|回到我的海洋|清理|发送并重抽拼图
+    let collect = widgetUtils.widgetGetOne('.*(收下|返回|回到我的海洋|清理|发送并重抽拼图|.*不.*了.*).*', 3000)
     if (collect) {
       clickPoint(collect.bounds().centerX(), collect.bounds().centerY())
       sleep(2000)
     }
   } else {
-    taskLog('未找到垃圾球')
+    FloatyInstance.setFloatyText('未找到垃圾球')
+    YoloTrainHelper.saveImage(screen, '无垃圾球', 'sea_ball', config.sea_ball_train_save_data)
+    screen.recycle()
   }
-  screen.recycle()
 }
 
 // ============ 任务常量 ============
@@ -592,7 +651,7 @@ const SPECIAL_TASKS = [
 ]
 
 // 排除项：按钮同行包含任一关键词则跳过
-const SKIP_KEYWORDS = ['去快手看蚂蚁森林', '逛一逛百度地图', '随机获得海洋伙伴线索拼图2块', '连续3天来海洋', '玩一玩得拼图', '随机获得海洋伙伴线索拼图3块', '清理自己垃圾']
+const SKIP_KEYWORDS = ['去快手看蚂蚁森林', '逛一逛百度地图', /随机获得海洋伙伴线索拼图(?:[2-9]|[1-9]\d+)块/, '连续3天来海洋', '玩一玩得拼图', '清理自己垃圾']
 
 // "帮好友清理垃圾"本次运行是否已执行过（每次执行脚本仅执行一次）
 let friendCleanExecuted = false
@@ -611,7 +670,8 @@ function findSkipInSameRow (allNodes, centerY, keywords) {
     let text = node.text
     if (!text) continue
     for (let kw of keywords) {
-      if (text.indexOf(kw) >= 0) {
+      let matched = kw instanceof RegExp ? kw.test(text) : text.indexOf(kw) >= 0
+      if (matched) {
         let y = node.bounds.centerY()
         if (Math.abs(y - centerY) < 200) {
           return text
@@ -711,14 +771,20 @@ function executeMarketBrowse () {
 function executeFriendCleanTask () {
   taskLog('执行"帮好友清理垃圾"')
 
+  // 标记为已执行（本次运行不再重复执行）
+  friendCleanExecuted = true
+
   // 判断是否在好友界面
   if (!isOnFriendPage()) {
     taskLog('不在好友神奇海洋界面')
+    // 先返回一次，再进入奖励页面
+    goBack()
+    sleep(2000)
+    if (!enterRewardPage()) {
+      taskLog('进入奖励页面失败')
+    }
     return
   }
-
-  // 已确认进入好友页，标记为已执行（本次运行不再重复执行）
-  friendCleanExecuted = true
 
   // 仅收集一次垃圾
   collectFriendTrashOnce()

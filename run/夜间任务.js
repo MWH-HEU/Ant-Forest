@@ -26,6 +26,9 @@
  *   8. 建议通过 run/夜间任务自动启动.js 运行（由它负责解锁、静音、弹窗、锁屏）。
  *   9. 本脚本只管控自己拉起的子脚本；夜间窗口内若还有其他定时任务到点触发，
  *      那是独立引擎、不受本脚本管控，建议把窗口内的原定时任务关闭，只保留夜间任务一条。
+ *   10. 启动时清除 main.js 动态设定的一次性定时任务（timeFlag=0 / FLAG_DISPOSABLE），并强制结束仍在倒计时的 main.js 引擎：
+ *       前者断掉“未来触发”，后者断掉“当前引擎倒计时结束后继续执行”并关掉它画的悬浮窗；
+ *       app 里设的每日定时任务（timeFlag=127）不受影响。
  */
 
 let { config, storage_name: _storage_name } = require('../config.js')(runtime, global)
@@ -58,9 +61,9 @@ const FLOATY_Y_OFFSET = 80
 // ============================================================
 const NIGHT_TASK_LIST = [
   { name: '真爱合种', count: 2, timeoutMinutes: 5 },
+  { name: '赚能量', count: 1, timeoutMinutes: 5 },
   { name: '能量雨兑换', count: 1, timeoutMinutes: 5 },
   { name: '能量雨', count: 1, timeoutMinutes: 5 },
-  { name: '赚能量', count: 1, timeoutMinutes: 5 },
   { name: '神奇鱼塘', count: 1, timeoutMinutes: 5 },
   { name: '森林集市', count: 2, timeoutMinutes: 5 },
   { name: '森林寻宝', count: 2, timeoutMinutes: 15 },
@@ -122,6 +125,57 @@ function killApps () {
     })
   } catch (e) {
     debugInfo('[夜间任务] kill进程失败: ' + e)
+  }
+}
+
+// 清除 main.js 运行时动态设定的一次性定时任务（不依赖 timerAutoStart 记录，直接查 TimedTaskManager）
+// timeFlag === 0（FLAG_DISPOSABLE）为一次性任务；每日任务 timeFlag 为 0x7F(127)，不会被删
+function clearMainJsDisposableTimedTasks () {
+  try {
+    let Timers = sRequire('Timers')
+    let mainJs = mainScriptPath + '/main.js'
+    let tasks = Timers.queryTimedTasks({ path: mainJs }) || []
+    let removed = 0
+    tasks.forEach(function (t) {
+      if (t.getTimeFlag() === 0) {
+        Timers.removeTimedTask(t.id)
+        removed++
+      }
+    })
+    infoLog('[夜间任务] 已清除 main.js 一次性定时任务 ' + removed + ' 条（每日定时任务保留）')
+  } catch (e) {
+    debugInfo('[夜间任务] 清除 main.js 定时任务失败: ' + e)
+  }
+}
+
+// 停掉仍在运行的 main.js 引擎（它在 commonDelay 倒计时里会持续刷新“距离下次运行还有”悬浮窗，到点还会继续执行）
+function stopRunningMainJsEngine () {
+  try {
+    let mainJs = mainScriptPath + '/main.js'
+    let stopped = 0
+    engines.all().forEach(function (e) {
+      if ((e.getSource() + '') === mainJs) {
+        debugInfo('[夜间任务] 停止仍在运行的 main.js 引擎：' + e.id)
+        try {
+          e.forceStop()
+          stopped++
+        } catch (err) {
+          debugInfo('[夜间任务] 停止 main.js 引擎失败: ' + err)
+        }
+      }
+    })
+    if (stopped > 0) {
+      // 等它真正销毁（最多 5 秒），避免和后面启动的子脚本重叠
+      let waitStart = new Date().getTime()
+      while (new Date().getTime() - waitStart < 5000) {
+        let alive = engines.all().some(function (e) { return (e.getSource() + '') === mainJs && !e.isDestroyed() })
+        if (!alive) break
+        sleep(500)
+      }
+      infoLog('[夜间任务] 已停止 main.js 引擎 ' + stopped + ' 个')
+    }
+  } catch (e) {
+    debugInfo('[夜间任务] 停止 main.js 引擎失败: ' + e)
   }
 }
 
@@ -365,6 +419,8 @@ function exitScript () {
   exit()
 }
 
+clearMainJsDisposableTimedTasks()
+stopRunningMainJsEngine()
 device.keepScreenOn()
 startVolumeKeyExitListener()
 showFloaty('夜间任务：准备中')

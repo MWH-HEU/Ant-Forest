@@ -504,8 +504,8 @@ function handleTaskRewardDialog () {
 function doBrowseTask () {
   taskLog('执行浏览商品任务')
 
-  // 先等待2s，再检测"做任务领奖励"弹窗
-  sleep(2000)
+  // 先等待4s，再检测"做任务领奖励"弹窗
+  sleep(4000)
   if (handleTaskRewardDialog()) {
     sleep(4000)
     goBack()

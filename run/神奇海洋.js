@@ -302,13 +302,18 @@ function handleCollectPopup () {
   taskLog('检查是否有弹窗')
   sleep(1000)
 
-  // 循环查找"查看下个奖励"，找到就点击，直到不再出现
-  while (true) {
-    let nextRewardBtn = widgetUtils.widgetGetOne(/^查看下个奖励$/, 3000)
+  // 循环查找"查看下个奖励"（只查可见节点，避免命中残留/不可见节点导致死循环），找到就点击，直到不再出现（最多5次）
+  let maxNextReward = 5
+  let nextRewardCount = 0
+  while (nextRewardCount < maxNextReward) {
+    let nextRewardNodes = widgetInspector.detectAllNodesVisible().nodes
+    let nextRewardBtn = nextRewardNodes.find(n => n.text === '查看下个奖励' && n.bounds)
     if (!nextRewardBtn) break
-    taskLog('检测到"查看下个奖励"，点击')
-    automator.clickCenter(nextRewardBtn)
+    let nbd = nextRewardBtn.bounds
+    taskLog('检测到"查看下个奖励"，点击: (' + nbd.centerX() + ', ' + nbd.centerY() + ')，bounds=[' + nbd.left + ',' + nbd.top + ',' + nbd.right + ',' + nbd.bottom + ']')
+    automator.clickCenter(nextRewardBtn.node)
     sleep(2000)
+    nextRewardCount++
   }
 
   // 查找"收下"按钮

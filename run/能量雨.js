@@ -294,6 +294,20 @@ function checkAndSendChance () {
           if (!/送TA机会/.test(context)) {
             warnInfo(['目标好友已被赠送，无法再次赠送 {}', context], true)
             taskLog('目标好友已被赠送，无法再次赠送:' + context)
+            // 指定好友已被赠送，改赠列表内其他可赠送的好友
+            let anySend = widgetUtils.widgetGetOne('^送TA机会$', 2000)
+            if (anySend) {
+              taskLog('改赠其他好友')
+              automator.clickCenter(anySend)
+              let anyEnd = new Date().getTime() + 25000
+              targetEndTime = anyEnd > targetEndTime ? anyEnd : targetEndTime
+              sleep(1000)
+              // 点击空白区域 触发关闭蒙层
+              automator.click(violentClickPoints[0][0], violentClickPoints[0][1])
+              sleep(2000)
+              checkAndStartCollect()
+              matched = true
+            }
             return false
           }
           infoLog(['送ta机会按钮：{}', send.text() || send.desc()], true)

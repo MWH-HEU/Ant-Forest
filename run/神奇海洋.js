@@ -694,7 +694,7 @@ function classifyGameTask (allNodes, centerY) {
     let text = node.text
     if (!text) continue
     if (Math.abs(node.bounds.centerY() - centerY) >= 100) continue
-    let m = text.match(/玩任意游戏(\d+)s/)
+    let m = text.match(/玩任意游戏(\d+)[s秒]/) || text.match(/玩(\d+)秒/)
     if (m) return { matched: true, seconds: parseInt(m[1]) }
   }
   return { matched: false, seconds: 0 }
@@ -722,7 +722,7 @@ function findBrowseSecondsInSameRow (allNodes, centerY) {
   for (let node of allNodes) {
     let text = node.text
     if (!text) continue
-    let m = text.match(/(\d+)s/)
+    let m = text.match(/(\d+)[s秒]/)
     if (m && Math.abs(node.bounds.centerY() - centerY) < 200) {
       return parseInt(m[1])
     }

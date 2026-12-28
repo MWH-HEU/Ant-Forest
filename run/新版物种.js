@@ -772,13 +772,13 @@ function findKeywordInSameRow (allNodes, centerY, keywords, matchMode) {
   return null
 }
 
-// 获取同行任务耗时秒数，无则返回 0
+// 获取同行任务耗时秒数（支持 s/S/秒），无则返回 0
 function getTaskSecondsInSameRow (allNodes, centerY) {
   for (let node of allNodes) {
     let text = node.text
     if (!text || !node.bounds) continue
     if (Math.abs(node.bounds.centerY() - centerY) > ROW_TOLERANCE) continue
-    let m = text.match(/(\d+)s/)
+    let m = text.match(/(\d+)\s*[sS秒]/)
     if (m) {
       return parseInt(m[1], 10)
     }

@@ -878,6 +878,13 @@ function main () {
     sleep(2000)
   }
 
+  // 主循环结束后额外尝试3次点击"立即领取"（包含匹配，每次间隔2s）
+  for (let i = 0; i < 3; i++) {
+    taskLog('尝试点击"立即领取"，第' + (i + 1) + '次')
+    findAndClickByTextVisible(/立即领取/)
+    sleep(2000)
+  }
+
   taskLog('每日任务完成，返回原页面')
   exitScript()
 }

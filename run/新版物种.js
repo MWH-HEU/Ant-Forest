@@ -1351,18 +1351,13 @@ function main () {
     LogFloaty.pushErrorLog('无法进入神奇物种')
     return false
   }
-  let collected = checkCardCollected()
-  if (collected) {
-    taskLog('已集齐卡片，跳过抽卡')
-  }
+  checkCardCollected()
 
   // 任务流程（内部会重新进入神奇物种）
   doTaskPage()
 
-  // 抽卡流程（未集齐才执行，内部会重新进入）
-  if (!collected) {
-    doDrawCards()
-  }
+  // 抽卡流程（无论是否集齐都执行，内部会重新进入）
+  doDrawCards()
 
   // 刮卡流程（必定执行，内部会重新进入）
   doScratchCards()

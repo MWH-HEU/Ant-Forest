@@ -180,9 +180,9 @@ function isOnMagicSpeciesPage () {
   return true
 }
 
-// 判断是否在好友的卡页面（任一文本匹配即视为成功："好友的卡" "点击抽卡" "今日次数"）
+// 判断是否在新版好友的卡页面（任一文本匹配即视为成功："好友的卡" "你帮他抽的卡" "更多好友"）
 function isOnFriendCardPage () {
-  let texts = ['好友的卡', '点击抽卡', '今日次数.*']
+  let texts = ['好友的卡', '你帮他抽的卡', '更多好友']
   for (let i = 0; i < texts.length; i++) {
     let result = widgetUtils.widgetWaiting('^' + texts[i] + '$', texts[i], 4000)
     if (result) {
@@ -191,7 +191,22 @@ function isOnFriendCardPage () {
       return true
     }
   }
-  taskLog('未检测到"好友的卡 点击抽卡 今日次数"任一文本，不在好友的卡页面')
+  taskLog('未检测到"好友的卡 你帮他抽的卡 更多好友"任一文本，不在好友的卡页面')
+  return false
+}
+
+// 判断是否在旧版好友的卡页面（任一文本匹配："好友的卡" "点击抽卡" "今日次数"），供帮好友抽卡任务使用
+function isOnOldFriendCardPage () {
+  let texts = ['好友的卡', '点击抽卡', '今日次数.*']
+  for (let i = 0; i < texts.length; i++) {
+    let result = widgetUtils.widgetWaiting('^' + texts[i] + '$', texts[i], 4000)
+    if (result) {
+      taskLog('检测到"' + texts[i] + '"，确认在旧版好友的卡页面')
+      sleep(4000) // 等待界面加载完成
+      return true
+    }
+  }
+  taskLog('未检测到"好友的卡 点击抽卡 今日次数"任一文本，不在旧版好友的卡页面')
   return false
 }
 
@@ -460,9 +475,9 @@ function clickExchangeCardByMaxNumber (onlyBelowTop) {
   return false
 }
 
-// 处理"未拥有"的交换流程（新版文本改用OCR识别）
+// 旧版交换流程（供帮好友抽卡任务沿用）：OCR 识别"通知/交换"后选卡、交换
 function doExchangeFlow () {
-  taskLog('=== OCR检测到"未拥有"，执行交换流程 ===')
+  taskLog('=== 执行旧版交换流程 ===')
 
   // OCR 点击"通知"或"交换"（锚点下方，屏幕水平居中），然后点击发送
   if (!clickOcrBelowAnchor([/通知/, /交换/], /未拥有/)) {
@@ -523,14 +538,14 @@ function doGiveUpFlow () {
   return true
 }
 
-// 判断今日剩余次数是否为0（完全匹配"今日次数：N"，冒号后允许有空格）
+// 判断剩余次数是否为0（匹配"剩余 N次"，允许中间空格）
 function isTodayCountZero () {
   let result = widgetInspector.detectAllNodesVisible()
   for (let n of result.nodes) {
-    if (n.text && /^今日次数：\s*\d+$/.test(n.text)) {
-      let m = n.text.match(/今日次数：\s*(\d+)/)
+    if (n.text && /^剩余\s*\d+\s*次$/.test(n.text)) {
+      let m = n.text.match(/^剩余\s*(\d+)\s*次$/)
       if (m && parseInt(m[1], 10) === 0) {
-        taskLog('检测到"今日次数：0"，今日次数已用完')
+        taskLog('检测到"' + n.text + '"，剩余次数为0')
         return true
       }
     }
@@ -845,8 +860,8 @@ function doGiftCardTask () {
 function doHelpFriendDrawTask () {
   taskLog('=== 帮好友抽卡 ===')
   sleep(4000)
-  if (!isOnFriendCardPage()) {
-    LogFloaty.pushErrorLog('未进入好友的卡页面')
+  if (!isOnOldFriendCardPage()) {
+    LogFloaty.pushErrorLog('未进入旧版好友的卡页面')
     return false
   }
 
@@ -856,17 +871,9 @@ function doHelpFriendDrawTask () {
   }
   sleep(6000)
 
-  let cardResult = getCardResultType()
-  if (cardResult === 'notOwned') {
-    if (!doExchangeFlow()) {
-      taskLog('交换流程失败，帮抽任务视为完成')
-    }
-  } else if (cardResult === 'owned') {
-    if (!doGiveUpFlow()) {
-      taskLog('放弃流程失败，帮抽任务视为完成')
-    }
-  } else {
-    taskLog('未检测到抽卡结果，帮抽任务结束')
+  // 旧版任务：无论结果如何都进行交换
+  if (!doExchangeFlow()) {
+    taskLog('交换流程失败，帮抽任务视为完成')
   }
   taskLog('帮好友抽卡完成')
   return true
@@ -1068,9 +1075,134 @@ function doTaskPage () {
   return true
 }
 
-// ============ 抽卡流程 ============
+// ============ 抽卡流程（新版页面） ============
 
-// 抽卡：进入好友的卡页面，循环抽卡直到今日次数用完
+// 新版抽卡/确认交换按钮：无文本 android.widget.Button 中 x 最小的
+function clickEmptyButtonMinX (label) {
+  let buttons = getEmptyButtons(false)
+  if (!buttons.length) {
+    taskLog('未找到无文本的' + label + '按钮')
+    return false
+  }
+  let target = buttons[0]
+  for (let i = 1; i < buttons.length; i++) {
+    if (buttons[i].centerX < target.centerX) target = buttons[i]
+  }
+  taskLog('点击' + label + '按钮: (' + target.centerX + ', ' + target.centerY + ')')
+  automator.click(target.centerX, target.centerY)
+  return true
+}
+
+// 新版交换页面判断：存在可点击文本"放弃交换"
+function isOnNewExchangePage () {
+  let result = widgetInspector.detectAllNodesVisible()
+  for (let n of result.nodes) {
+    if (n.text && /^放弃交换$/.test(n.text)) {
+      return true
+    }
+  }
+  return false
+}
+
+// 查找"更多好友"节点
+function findMoreFriendsNode (nodes) {
+  for (let n of nodes) {
+    if (n.text && /^更多好友$/.test(n.text) && n.bounds) return n
+  }
+  return null
+}
+
+// 获取与"更多好友"同行（|Δy|≤50）的好友昵称节点，按 x 升序
+function getFriendNodes (nodes, moreFriends) {
+  let list = []
+  if (!moreFriends || !moreFriends.bounds) return list
+  let moreY = moreFriends.bounds.centerY()
+  let minX = config.device_width * 0.05
+  let maxX = config.device_width * 0.80
+  for (let n of nodes) {
+    if (!n.text || !n.bounds) continue
+    if (/^更多好友$/.test(n.text)) continue
+    if (n.className !== 'android.widget.TextView') continue
+    if (n.clickable) continue
+    if (Math.abs(n.bounds.centerY() - moreY) > 50) continue
+    let cx = n.bounds.centerX()
+    if (cx <= minX || cx >= maxX) continue
+    list.push(n)
+  }
+  list.sort(function (a, b) { return a.bounds.centerX() - b.bounds.centerX() })
+  return list
+}
+
+// 新版交换流程：选卡后点击"确认交换"
+function doNewExchangeFlow () {
+  taskLog('=== 新版交换流程 ===')
+
+  let buttons = getEmptyButtons(false)
+  let confirmBtn = null
+  for (let i = 0; i < buttons.length; i++) {
+    if (!confirmBtn || buttons[i].centerX < confirmBtn.centerX) confirmBtn = buttons[i]
+  }
+  if (!confirmBtn) {
+    LogFloaty.pushErrorLog('未找到"确认交换"按钮')
+    return false
+  }
+  taskLog('确认交换按钮: (' + confirmBtn.centerX + ', ' + confirmBtn.centerY + ')')
+
+  let nodes = widgetInspector.detectAllNodesVisible().nodes
+
+  // 情况A：60%屏高以下、5%W<x<70%W、数值>1的纯数字
+  let selected = false
+  for (let n of nodes) {
+    if (!n.text || !n.bounds) continue
+    let m = n.text.match(/^\d+$/)
+    if (!m) continue
+    if (parseInt(m[0], 10) <= 1) continue
+    let cx = n.bounds.centerX()
+    let cy = n.bounds.centerY()
+    if (cy <= config.device_height * 0.6) continue
+    if (cx <= config.device_width * 0.05 || cx >= config.device_width * 0.70) continue
+    if (cx >= config.device_width || cy >= config.device_height) continue
+    taskLog('选择卡片数字"' + n.text + '": (' + cx + ', ' + cy + ')')
+    automator.click(cx, cy)
+    sleep(2000)
+    selected = true
+    break
+  }
+
+  if (!selected) {
+    // 情况B：取 60%H 以下、确认交换上方的可点击文本，算平均 y，点击 (0.95W, avgY)
+    let ys = []
+    for (let n of nodes) {
+      if (!n.text || !n.bounds) continue
+      if (!n.clickable) continue
+      let cy = n.bounds.centerY()
+      if (cy <= config.device_height * 0.6) continue
+      if (cy >= confirmBtn.centerY) continue
+      ys.push(cy)
+    }
+    if (ys.length > 0) {
+      let sum = 0
+      for (let i = 0; i < ys.length; i++) sum += ys[i]
+      let avgY = Math.round(sum / ys.length)
+      let x = Math.round(config.device_width * 0.95)
+      taskLog('点击固定点选卡: (' + x + ', ' + avgY + ')')
+      automator.click(x, avgY)
+      sleep(2000)
+    } else {
+      taskLog('未找到可点击文本簇，跳过固定点')
+    }
+    // 0.3屏高以下、>1 的纯数字
+    clickExchangeCardByMaxNumber(true)
+  }
+
+  // 始终点击"确认交换"
+  taskLog('点击确认交换: (' + confirmBtn.centerX + ', ' + confirmBtn.centerY + ')')
+  automator.click(confirmBtn.centerX, confirmBtn.centerY)
+  sleep(6000)
+  return true
+}
+
+// 抽卡：进入新版好友的卡页面，循环抽卡与交换，剩余次数为0结束
 function doDrawCards () {
   taskLog('=== 抽卡流程开始 ===')
 
@@ -1109,47 +1241,101 @@ function doDrawCards () {
     }
 
     if (isTodayCountZero()) {
-      taskLog('今日次数已用完，退出循环')
+      taskLog('剩余次数为0，退出循环')
       break
     }
 
-    if (!findAndClickByTextVisible(/^点击抽卡$/)) {
-      LogFloaty.pushErrorLog('未找到"点击抽卡"')
+    // 默认从第一个好友开始抽卡
+    if (!clickEmptyButtonMinX('抽卡')) {
+      LogFloaty.pushErrorLog('未找到抽卡按钮')
       return false
     }
     sleep(6000)
 
-    let cardResult = getCardResultType()
-    if (cardResult === 'notOwned') {
-      if (!doExchangeFlow()) {
-        LogFloaty.pushErrorLog('交换流程失败')
-        return false
+    // 未进入交换页时切换好友重试，最多 6 次
+    let currentFriendName = null
+    let switchCount = 0
+    while (!isOnNewExchangePage()) {
+      if (switchCount >= 6) {
+        taskLog('6次好友切换均未进入交换页面，结束抽卡任务')
+        return true
       }
-    } else if (cardResult === 'owned') {
-      if (!doGiveUpFlow()) {
-        LogFloaty.pushErrorLog('放弃流程失败')
-        return false
+      switchCount++
+      taskLog('未进入交换页面，切换好友（第' + switchCount + '次）')
+
+      // 重新获取控件（好友栏可能已左滑）
+      let nodes = widgetInspector.detectAllNodesVisible().nodes
+      let moreFriends = findMoreFriendsNode(nodes)
+      let friends = getFriendNodes(nodes, moreFriends)
+      if (!friends.length) {
+        taskLog('未找到可切换的好友')
+        break
       }
-    } else {
-      taskLog('未检测到抽卡结果，返回首页重进')
-      goBack()
-      if (!isOnMagicSpeciesPage()) {
-        taskLog('返回后不在神奇物种首页，重新进入')
-        if (!openMagicSpecies()) {
-          return false
+
+      let current = null
+      if (currentFriendName === null) {
+        current = friends[0]
+      } else {
+        for (let i = 0; i < friends.length; i++) {
+          if (friends[i].text === currentFriendName) {
+            current = friends[i]
+            break
+          }
+        }
+        if (!current) current = friends[0]
+      }
+      currentFriendName = current.text
+
+      // 取右侧最接近当前、且在"更多好友"左侧的好友
+      let target = null
+      for (let i = 0; i < friends.length; i++) {
+        let f = friends[i]
+        if (f.bounds.centerX() > current.bounds.centerX() &&
+            f.bounds.centerX() < moreFriends.bounds.centerX()) {
+          target = f
+          break
         }
       }
-      sleep(2000)
-      if (!findAndClickByTextVisible(/^抽好友卡片$/)) {
-        LogFloaty.pushErrorLog('重进后未找到"抽好友卡片"')
+      if (!target) {
+        taskLog('没有可切换的下一个好友')
+        break
+      }
+
+      currentFriendName = target.text
+      let avatarX = target.bounds.centerX()
+      let avatarY = target.bounds.centerY() - 100
+      taskLog('切换好友"' + target.text + '"，点击头像: (' + avatarX + ', ' + avatarY + ')')
+      automator.click(avatarX, avatarY)
+      sleep(1000)
+
+      if (!clickEmptyButtonMinX('抽卡')) {
+        LogFloaty.pushErrorLog('未找到抽卡按钮')
         return false
       }
-      sleep(4000)
-      continue
+      sleep(6000)
     }
 
-    taskLog('=== 继续下一轮抽卡 ===')
-    sleep(2000)
+    if (!isOnNewExchangePage()) {
+      taskLog('未能进入交换页面，结束抽卡任务')
+      return true
+    }
+
+    // 进入交换页：选卡并确认交换
+    doNewExchangeFlow()
+
+    // 交换后 goBack，判断是否在首页，重进抽好友卡片
+    goBack()
+    if (!isOnMagicSpeciesPage()) {
+      taskLog('回来后不在神奇物种首页，重新打开')
+      if (!openMagicSpecies()) {
+        return false
+      }
+    }
+    if (!findAndClickByTextVisible(/^抽好友卡片$/)) {
+      LogFloaty.pushErrorLog('未找到"抽好友卡片"')
+      return false
+    }
+    sleep(4000)
   }
 
   taskLog('=== 抽卡流程结束 ===')

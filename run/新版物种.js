@@ -951,16 +951,13 @@ function executeOneTask () {
       return true
     }
 
-    // 普通任务：只执行匹配到 \d+s 的任务
+    // 普通任务：识别到耗时则等待 t+5s，未识别到则等待 20s
     let sec = getTaskSecondsInSameRow(allNodes, centerY)
-    if (sec <= 0) {
-      taskLog('同行未识别到耗时，跳过按钮: ' + text)
-      continue
-    }
+    let waitSec = sec > 0 ? (sec + 5) : 20
 
-    taskLog('执行普通任务: ' + text + '，等待 ' + (sec + 5) + 's')
+    taskLog('执行普通任务: ' + text + '，等待 ' + waitSec + 's')
     automator.click(node.bounds.centerX(), node.bounds.centerY())
-    sleep((sec + 5) * 1000)
+    sleep(waitSec * 1000)
     waitForTaskComplete()
     return true
   }
